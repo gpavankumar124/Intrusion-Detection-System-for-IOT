@@ -1,0 +1,733 @@
+<title>SENTINEL — Full Project Study Guide</title>
+<style>
+:root{
+  --bg:#f5f7fa; --surface:#ffffff; --raise:#eef1f6; --line:#e0e5ec; --line2:#d2d9e3;
+  --ink:#141922; --muted:#54607a; --faint:#8b95a8;
+  --accent:#0e7aa3; --accent-soft:rgba(14,122,163,.09);
+  --sensor:#b45309; --evidence:#047857; --attack:#b91c1c; --legacy:#5c6b82; --alarm:#a16207;
+  /* code card is always dark */
+  --cbg:#0b111c; --cline:#26303f; --cink:#e8edf5; --ck:#5cc8f5; --cs:#f5a742; --cc:#69748a; --cf:#4bd6a0; --cn:#8fd6fb;
+  --mono:ui-monospace,"SF Mono","JetBrains Mono","Cascadia Code",Menlo,Consolas,monospace;
+  --sans:-apple-system,"Segoe UI",system-ui,Roboto,Helvetica,Arial,sans-serif;
+}
+@media (prefers-color-scheme:dark){
+  :root{
+    --bg:#0a0e16; --surface:#10151f; --raise:#141b28; --line:#1e2735; --line2:#28323f;
+    --ink:#e8edf5; --muted:#93a0b3; --faint:#5f6b7c;
+    --accent:#38bdf8; --accent-soft:rgba(56,189,248,.10);
+    --sensor:#f59e0b; --evidence:#34d399; --attack:#f87171; --legacy:#8b97a8; --alarm:#fbbf24;
+  }
+}
+:root[data-theme="light"]{
+  --bg:#f5f7fa; --surface:#ffffff; --raise:#eef1f6; --line:#e0e5ec; --line2:#d2d9e3;
+  --ink:#141922; --muted:#54607a; --faint:#8b95a8;
+  --accent:#0e7aa3; --accent-soft:rgba(14,122,163,.09);
+  --sensor:#b45309; --evidence:#047857; --attack:#b91c1c; --legacy:#5c6b82; --alarm:#a16207;
+}
+:root[data-theme="dark"]{
+  --bg:#0a0e16; --surface:#10151f; --raise:#141b28; --line:#1e2735; --line2:#28323f;
+  --ink:#e8edf5; --muted:#93a0b3; --faint:#5f6b7c;
+  --accent:#38bdf8; --accent-soft:rgba(56,189,248,.10);
+  --sensor:#f59e0b; --evidence:#34d399; --attack:#f87171; --legacy:#8b97a8; --alarm:#fbbf24;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);line-height:1.68;
+  -webkit-font-smoothing:antialiased;font-size:16.5px}
+.progress{position:fixed;top:0;left:0;height:3px;background:var(--accent);z-index:60;width:0;transition:width .12s linear}
+
+.shell{display:grid;grid-template-columns:288px minmax(0,1fr);gap:0;max-width:1280px;margin:0 auto;align-items:start}
+
+/* ---- sidebar TOC ---- */
+.side{position:sticky;top:0;max-height:100vh;overflow:auto;padding:24px 18px 40px;border-right:1px solid var(--line)}
+.side summary{cursor:pointer;font-family:var(--mono);font-size:.78rem;letter-spacing:.14em;text-transform:uppercase;
+  color:var(--muted);list-style:none;padding:6px 8px;display:flex;align-items:center;gap:8px}
+.side summary::-webkit-details-marker{display:none}
+.side .brand{display:flex;align-items:center;gap:9px;font-family:var(--mono);font-weight:700;letter-spacing:.1em;
+  font-size:.95rem;margin:0 8px 18px}
+.side .brand .mk{width:11px;height:11px;border-radius:3px;background:var(--evidence);box-shadow:0 0 12px var(--evidence)}
+.toc{list-style:none;margin:8px 0 0;padding:0;counter-reset:s}
+.toc a{display:block;text-decoration:none;color:var(--muted);font-size:.9rem;padding:6px 10px;border-radius:8px;
+  border-left:2px solid transparent;transition:.15s}
+.toc a::before{counter-increment:s;content:counter(s,decimal-leading-zero) "  ";font-family:var(--mono);font-size:.72rem;color:var(--faint)}
+.toc a:hover{color:var(--ink);background:var(--accent-soft)}
+.toc a.on{color:var(--accent);border-left-color:var(--accent);background:var(--accent-soft);font-weight:600}
+
+/* ---- main ---- */
+main{padding:0 clamp(20px,4vw,64px) 120px;min-width:0}
+.hero{padding:56px 0 30px;border-bottom:1px solid var(--line);margin-bottom:14px}
+.kicker{font-family:var(--mono);font-size:.76rem;letter-spacing:.2em;text-transform:uppercase;color:var(--accent);
+  display:flex;align-items:center;gap:10px;margin-bottom:14px}
+.kicker::before{content:"";width:26px;height:1px;background:var(--accent);opacity:.7}
+h1{font-size:clamp(2rem,4.6vw,3.1rem);line-height:1.05;margin:.1em 0 .3em;font-weight:800;letter-spacing:-.02em;text-wrap:balance}
+.hero p{font-size:clamp(1.05rem,1.5vw,1.24rem);color:var(--muted);max-width:64ch;margin:0}
+.hero .meta{display:flex;gap:22px;flex-wrap:wrap;margin-top:22px;font-family:var(--mono);font-size:.8rem;color:var(--muted)}
+.hero .meta b{color:var(--ink)}
+
+section{padding:38px 0;border-bottom:1px solid var(--line);scroll-margin-top:14px}
+section>.snum{font-family:var(--mono);font-size:.76rem;letter-spacing:.14em;color:var(--accent);text-transform:uppercase}
+h2{font-size:clamp(1.5rem,2.8vw,2.05rem);line-height:1.14;margin:.25em 0 .5em;font-weight:750;letter-spacing:-.015em;text-wrap:balance}
+h3{font-size:1.2rem;margin:1.6em 0 .4em;font-weight:700}
+h4{font-size:1rem;margin:1.3em 0 .3em;font-weight:700;color:var(--ink)}
+p,li{max-width:72ch}
+a.ln{color:var(--accent);text-decoration:none;border-bottom:1px solid var(--line2)}
+a.ln:hover{border-color:var(--accent)}
+code.ic{font-family:var(--mono);font-size:.86em;background:var(--raise);border:1px solid var(--line);
+  border-radius:5px;padding:1px 6px;color:var(--ink)}
+mark{background:transparent;color:var(--accent);font-weight:600}
+.em-ev{color:var(--evidence);font-weight:600}.em-sn{color:var(--sensor);font-weight:600}
+.em-at{color:var(--attack);font-weight:600}.em-lg{color:var(--legacy);font-weight:600}
+ul.clean{list-style:none;padding-left:0}
+ul.clean>li{position:relative;padding-left:26px;margin:9px 0}
+ul.clean>li::before{content:"▸";position:absolute;left:4px;color:var(--accent)}
+ol.steps{padding-left:0;list-style:none;counter-reset:st}
+ol.steps>li{position:relative;padding:2px 0 14px 46px;margin:0}
+ol.steps>li::before{counter-increment:st;content:counter(st);position:absolute;left:0;top:0;
+  width:30px;height:30px;border-radius:8px;background:var(--accent);color:#fff;font-family:var(--mono);
+  font-weight:700;display:grid;place-items:center;font-size:.9rem}
+:root[data-theme="dark"] ol.steps>li::before,@media(prefers-color-scheme:dark){}
+ol.steps>li:not(:last-child)::after{content:"";position:absolute;left:14px;top:32px;bottom:2px;width:2px;background:var(--line2)}
+
+/* ---- callouts ---- */
+.call{border:1px solid var(--line);border-left-width:4px;border-radius:10px;padding:14px 16px;margin:18px 0;background:var(--surface)}
+.call .lb{font-family:var(--mono);font-size:.72rem;letter-spacing:.12em;text-transform:uppercase;font-weight:700;display:block;margin-bottom:6px}
+.call p:last-child{margin-bottom:0}
+.call.key{border-left-color:var(--accent)} .call.key .lb{color:var(--accent)}
+.call.simple{border-left-color:var(--evidence)} .call.simple .lb{color:var(--evidence)}
+.call.ask{border-left-color:var(--alarm)} .call.ask .lb{color:var(--alarm)}
+.call.warn{border-left-color:var(--attack)} .call.warn .lb{color:var(--attack)}
+
+/* ---- code cards (always dark) ---- */
+.code{background:var(--cbg);border:1px solid var(--cline);border-radius:12px;overflow:hidden;margin:16px 0;
+  box-shadow:0 18px 44px -28px rgba(0,0,0,.7)}
+.code .bar{display:flex;align-items:center;gap:7px;padding:9px 13px;border-bottom:1px solid var(--cline);background:rgba(255,255,255,.02)}
+.code .bar .d{width:11px;height:11px;border-radius:999px;background:#39424f}
+.code .bar .d.r{background:#ef5350}.code .bar .d.y{background:#f4b740}.code .bar .d.g{background:#33c489}
+.code .bar .fn{margin-left:8px;font-family:var(--mono);font-size:.75rem;color:#9aa6b6}
+.code pre{margin:0;padding:14px 16px;overflow-x:auto;font-family:var(--mono);font-size:.82rem;line-height:1.6;color:var(--cink)}
+.code .k{color:var(--ck)} .code .s{color:var(--cs)} .code .c{color:var(--cc);font-style:italic}
+.code .f{color:var(--cf)} .code .n{color:var(--cn)}
+.explain{margin:12px 0 4px;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.explain .row{display:grid;grid-template-columns:minmax(160px,220px) 1fr;gap:0;border-top:1px solid var(--line)}
+.explain .row:first-child{border-top:none}
+.explain .row>div{padding:10px 14px}
+.explain .row .l{font-family:var(--mono);font-size:.78rem;color:var(--accent);background:var(--raise);border-right:1px solid var(--line)}
+.explain .row .r{font-size:.92rem;color:var(--ink)}
+
+/* ---- tables ---- */
+.tbl{width:100%;border-collapse:collapse;margin:16px 0;font-size:.92rem;overflow:hidden;border-radius:10px;border:1px solid var(--line)}
+.tbl th,.tbl td{padding:10px 13px;border-bottom:1px solid var(--line);border-right:1px solid var(--line);text-align:left;vertical-align:top}
+.tbl th{background:var(--raise);font-family:var(--mono);font-size:.74rem;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);font-weight:700}
+.tbl tr td:last-child,.tbl tr th:last-child{border-right:none}
+.tbl tr:last-child td{border-bottom:none}
+.tbl .hit{color:var(--evidence);font-weight:600}.tbl .miss{color:var(--attack);font-weight:600}
+.wrapx{overflow-x:auto}
+.tbl.num td:not(:first-child){font-family:var(--mono);font-variant-numeric:tabular-nums}
+
+/* ---- flow diagrams ---- */
+.flow{display:flex;align-items:stretch;gap:10px;flex-wrap:wrap;margin:18px 0}
+.box{flex:1;min-width:150px;background:var(--surface);border:1px solid var(--line2);border-radius:12px;padding:13px 15px}
+.box.win{border-color:var(--evidence);box-shadow:0 0 0 1px rgba(4,120,87,.12) inset}
+.box .t{font-family:var(--mono);font-size:.7rem;letter-spacing:.06em;text-transform:uppercase;color:var(--accent)}
+.box .n{font-weight:700;margin-top:3px}
+.box .d{font-size:.85rem;color:var(--muted);margin-top:4px;line-height:1.45}
+.arr{display:grid;place-items:center;min-width:34px;color:var(--accent);font-size:1.3rem}
+.pill{font-family:var(--mono);font-size:.72rem;padding:4px 10px;border-radius:999px;border:1px solid var(--line2);font-weight:600}
+.pill.normal{color:var(--legacy)}.pill.stealth{color:var(--sensor);border-color:var(--sensor)}.pill.aggr{color:var(--attack);border-color:var(--attack)}
+.pills{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0}
+
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px 18px}
+.card h4{margin-top:0}
+.tags{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.tag{font-family:var(--mono);font-size:.72rem;color:var(--ink);background:var(--raise);border:1px solid var(--line);border-radius:7px;padding:4px 9px}
+
+/* ---- Q&A ---- */
+.qa{border:1px solid var(--line);border-radius:10px;margin:10px 0;background:var(--surface);overflow:hidden}
+.qa summary{cursor:pointer;padding:13px 16px;font-weight:650;list-style:none;display:flex;gap:10px;align-items:flex-start}
+.qa summary::-webkit-details-marker{display:none}
+.qa summary::before{content:"Q";font-family:var(--mono);font-weight:700;color:var(--accent);flex:none;
+  width:22px;height:22px;border:1px solid var(--accent);border-radius:6px;display:grid;place-items:center;font-size:.78rem;margin-top:1px}
+.qa[open] summary{border-bottom:1px solid var(--line);background:var(--accent-soft)}
+.qa .a{padding:14px 16px 16px 48px;color:var(--ink)}
+.qa .a p{margin-top:0}
+.qcat{font-family:var(--mono);font-size:.76rem;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin:26px 0 6px}
+
+.sheet{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:6px 4px}
+.sheet .r{display:grid;grid-template-columns:minmax(190px,260px) 1fr;gap:0;border-top:1px solid var(--line)}
+.sheet .r:first-child{border-top:none}
+.sheet .r>div{padding:9px 14px}
+.sheet .r .k{font-weight:600}
+.sheet .r .v{font-family:var(--mono);color:var(--muted);font-size:.9rem}
+
+.foot{padding:40px 0 10px;color:var(--faint);font-size:.85rem}
+::selection{background:var(--accent);color:#fff}
+a:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:6px}
+
+@media (max-width:900px){
+  .shell{grid-template-columns:1fr}
+  .side{position:static;max-height:none;border-right:none;border-bottom:1px solid var(--line);padding:14px 16px}
+  main{padding:0 20px 90px}
+  .grid2{grid-template-columns:1fr}
+  .explain .row{grid-template-columns:1fr}
+  .explain .row .l{border-right:none;border-bottom:1px solid var(--line)}
+}
+@media print{ .side,.progress{display:none} .shell{display:block} .qa{break-inside:avoid} .qa .a{display:block!important} *{-webkit-print-color-adjust:exact} }
+</style>
+
+<div class="progress" id="prog"></div>
+<div class="shell">
+
+<!-- ================= SIDEBAR ================= -->
+<details class="side" open id="toc">
+  <div class="brand"><span class="mk"></span>SENTINEL</div>
+  <summary>Contents · tap to toggle</summary>
+  <ul class="toc" id="tocList">
+    <li><a href="#intro">Read me first</a></li>
+    <li><a href="#pitch">The 60-second pitch</a></li>
+    <li><a href="#terms">Key words for beginners</a></li>
+    <li><a href="#problem">The problem we solve</a></li>
+    <li><a href="#idea">The core idea</a></li>
+    <li><a href="#arch">How the whole system fits</a></li>
+    <li><a href="#journey">Journey of one message</a></li>
+    <li><a href="#esp">Part 1 · The ESP-32 device</a></li>
+    <li><a href="#brain">Part 2 · The brain (features + AI)</a></li>
+    <li><a href="#server">Part 3 · The IDS server</a></li>
+    <li><a href="#old">Part 4 · The old system</a></li>
+    <li><a href="#adv">Part 5 · The attacker AI</a></li>
+    <li><a href="#train">Part 6 · Training the model</a></li>
+    <li><a href="#dash">Reading the live dashboard</a></li>
+    <li><a href="#run">How to run the demo</a></li>
+    <li><a href="#results">Results &amp; what they prove</a></li>
+    <li><a href="#qa">Judge Q&amp;A — be ready</a></li>
+    <li><a href="#limits">Honest limitations &amp; future</a></li>
+    <li><a href="#cheat">Cheat sheet to memorize</a></li>
+  </ul>
+</details>
+
+<!-- ================= MAIN ================= -->
+<main>
+  <div class="hero" id="intro">
+    <div class="kicker">Complete Study Guide · read top-to-bottom</div>
+    <h1>Everything about the SENTINEL project, explained from zero.</h1>
+    <p>This one page teaches you the whole project — the idea, every program, the important code, and the exact answers to give when a judge asks. Read it once slowly and you'll be able to explain the project confidently, even the deep parts.</p>
+    <div class="meta">
+      <span>Reading time&nbsp; <b>~25 min</b></span>
+      <span>Level&nbsp; <b>Beginner → confident</b></span>
+      <span>Tip&nbsp; <b>Ctrl/Cmd + F to jump to any word</b></span>
+    </div>
+  </div>
+
+  <div class="call key">
+    <span class="lb">How to use this guide</span>
+    <p>Every section builds on the last. Blue <b>Key idea</b> boxes are the one-liners worth memorizing. Green <b>In plain English</b> boxes re-explain hard parts simply. Amber <b>A judge may ask</b> boxes rehearse likely questions. The final <a class="ln" href="#qa">Q&amp;A</a> and <a class="ln" href="#cheat">Cheat sheet</a> are your night-before revision.</p>
+  </div>
+
+  <!-- PITCH -->
+  <section id="pitch">
+    <span class="snum">Overview</span>
+    <h2>The 60-second pitch</h2>
+    <p><b>SENTINEL is an intrusion-detection system (IDS) for Internet-of-Things sensors that catches "stealth" attacks — slow tampering that keeps every single reading looking normal.</b> Ordinary detectors judge one message at a time, so they never notice. SENTINEL instead watches a short <em>window</em> of recent messages and detects the abnormal <em>trend</em> using a small deep-learning model. We prove it works by building a real attacking device on an ESP-32 microcontroller and even an "attacker AI" that actively tries to sneak past — and a live dashboard shows SENTINEL catching it in real time while the old-style detector stays blind.</p>
+    <div class="call simple">
+      <span class="lb">In plain English</span>
+      <p>Imagine a thief who steals ₹1 from your account every day. No single day looks suspicious, so a "was this one transaction big?" alarm never fires. SENTINEL is the accountant who looks at the <em>running total</em> and says "wait — this has been dripping away for two weeks." That shift from <em>single event</em> to <em>trend over time</em> is the entire project.</p>
+    </div>
+  </section>
+
+  <!-- TERMS -->
+  <section id="terms">
+    <span class="snum">Foundations</span>
+    <h2>Key words for beginners</h2>
+    <p>Learn these five and the rest of the guide reads easily.</p>
+    <div class="wrapx"><table class="tbl">
+      <tr><th>Word</th><th>What it means (simply)</th></tr>
+      <tr><td><b>IoT</b> (Internet of Things)</td><td>Small internet-connected gadgets — sensors, cameras, smart meters — that send data on their own.</td></tr>
+      <tr><td><b>ESP-32</b></td><td>A cheap, popular Wi-Fi microcontroller (a tiny computer). In our demo it plays the role of a compromised sensor.</td></tr>
+      <tr><td><b>IDS</b> (Intrusion Detection System)</td><td>Software that watches network traffic/behaviour and raises an alarm when something looks like an attack.</td></tr>
+      <tr><td><b>Anomaly detection</b></td><td>Instead of memorizing known attacks, learn what <em>normal</em> looks like and flag anything that deviates. Great for attacks nobody has seen before.</td></tr>
+      <tr><td><b>Autoencoder</b></td><td>A neural network that learns to copy its input to its output through a narrow "bottleneck." Train it only on normal data and it becomes bad at rebuilding anything abnormal — that failure is our anomaly signal.</td></tr>
+      <tr><td><b>Temporal</b></td><td>"To do with time / sequence." A temporal model looks at several messages <em>in order</em>, not one in isolation.</td></tr>
+      <tr><td><b>False positive / negative</b></td><td>False positive = crying wolf (alarm with no attack). False negative = missing a real attack (the dangerous one here).</td></tr>
+    </table></div>
+  </section>
+
+  <!-- PROBLEM -->
+  <section id="problem">
+    <span class="snum">Motivation</span>
+    <h2>The problem we solve</h2>
+    <p>Critical systems — power grids, water plants, medical monitors, defence sensors — trust the numbers their sensors report. Modern attackers know that blasting obviously-wrong values gets caught instantly, so they do the opposite: they <span class="em-sn">nudge</span> the readings a tiny bit at a time.</p>
+    <ul class="clean">
+      <li>A poisoned temperature of <b>30&nbsp;°C</b> is indistinguishable from a healthy 30&nbsp;°C. The value alone tells you nothing — only the <span class="em-sn">trend</span> does.</li>
+      <li>Traditional IDS score <b>one message at a time</b>. Every stealth message passes the check, so the attack is invisible until real damage is done.</li>
+      <li>Our test device even announces its role: it sends <code class="ic">"device":"military_compromised"</code>.</li>
+    </ul>
+    <div class="call warn">
+      <span class="lb">The exact gap</span>
+      <p>A per-message detector answers <span class="em-lg">"is <em>this value</em> wrong?"</span> For a stealth attack the honest answer is always "no." SENTINEL answers a different, better question: <span class="em-ev">"is this <em>behaviour drifting</em> over time?"</span></p>
+    </div>
+  </section>
+
+  <!-- IDEA -->
+  <section id="idea">
+    <span class="snum">The insight</span>
+    <h2>The core idea</h2>
+    <p>Don't judge one message — judge the <span class="em-ev">trend across many</span>. SENTINEL keeps the last <b>10</b> messages, turns them into "trend features" (how much did values move, in what direction, how steadily), and asks a deep model: <em>does this pattern of movement look like a calm device, or like something being dragged?</em> Then it adds up the suspicion over time into a single rising <b>evidence</b> score. One odd window means little; a <em>sustained</em> drift pushes the evidence past an alarm line.</p>
+    <div class="flow">
+      <div class="box"><div class="t">Window</div><div class="n">Last 10 messages</div><div class="d">enough to see a trend, short enough to react fast</div></div>
+      <div class="arr">→</div>
+      <div class="box"><div class="t">Trend features</div><div class="n">20 numbers</div><div class="d">net drift, direction, steadiness, spread</div></div>
+      <div class="arr">→</div>
+      <div class="box win"><div class="t">Deep model</div><div class="n">Autoencoder</div><div class="d">rebuild error = how "un-normal" this window is</div></div>
+      <div class="arr">→</div>
+      <div class="box"><div class="t">Evidence</div><div class="n">Rising score</div><div class="d">crosses 50 → ⚠ alarm</div></div>
+    </div>
+    <div class="call key"><span class="lb">Key idea</span><p>Stealth = a small change repeated many times. Any single change is invisible, but <em>repetition</em> leaves a growing signature. SENTINEL is built to see that signature.</p></div>
+  </section>
+
+  <!-- ARCH -->
+  <section id="arch">
+    <span class="snum">Architecture</span>
+    <h2>How the whole system fits together</h2>
+    <p>Three programs form one closed loop over a normal Wi-Fi network. The laptop is the defender; the ESP-32 is the compromised device; a third program plays the attacker's brain.</p>
+    <div class="flow">
+      <div class="box"><div class="t">Device · 172.20.10.4</div><div class="n">ESP-32</div><div class="d">runs <code class="ic">esp32code.txt</code>; sends fake sensor JSON, cycles attack phases</div></div>
+      <div class="arr">→</div>
+      <div class="box win"><div class="t">Defender · 172.20.10.3:8080</div><div class="n">SENTINEL IDS</div><div class="d"><code class="ic">ids_dl.py</code> + <code class="ic">ids_common.py</code>; scores windows, builds evidence, serves dashboard</div></div>
+      <div class="arr">→</div>
+      <div class="box"><div class="t">Operator</div><div class="n">Live dashboard</div><div class="d">browser at <code class="ic">:8080</code>; shows traces + ⚠ banner</div></div>
+    </div>
+    <div class="call warn" style="border-left-color:var(--legacy)">
+      <span class="lb" style="color:var(--legacy)">The attacker loop</span>
+      <p><code class="ic">ai_controller_ml.py</code> runs in its own terminal. Each round it (1) picks the stealthiest settings, (2) commands the ESP-32 via <code class="ic">GET 172.20.10.4/command?fuzz=…&amp;interval=…</code>, and (3) spies on the defender via <code class="ic">GET 172.20.10.3:8080/state</code> to check "did I get caught?" This creates a real cat-and-mouse game.</p>
+    </div>
+    <h3>The files at a glance</h3>
+    <div class="wrapx"><table class="tbl">
+      <tr><th>File</th><th>Role</th></tr>
+      <tr><td><code class="ic">esp32code.txt</code></td><td>Firmware for the ESP-32 — the (compromised) sensor + attack generator.</td></tr>
+      <tr><td><code class="ic">ids_common.py</code></td><td>The shared "brain": window size, feature maths, and the autoencoder class.</td></tr>
+      <tr><td><code class="ic">ids_dl.py</code></td><td>The new IDS server + live dashboard (this is SENTINEL).</td></tr>
+      <tr><td><code class="ic">ids_ml.py</code></td><td>The old per-message IDS (IsolationForest) — the baseline we beat.</td></tr>
+      <tr><td><code class="ic">ai_controller_ml.py</code></td><td>The adaptive attacker AI.</td></tr>
+      <tr><td><code class="ic">train_dl_ids.py</code></td><td>Trains the autoencoder and writes <code class="ic">dl_ids_model.npz</code>.</td></tr>
+      <tr><td><code class="ic">dl_ids_model.npz</code> · <code class="ic">ids_model.pkl</code> · <code class="ic">scaler.pkl</code></td><td>Saved trained models (new autoencoder; old forest + its scaler).</td></tr>
+    </table></div>
+  </section>
+
+  <!-- JOURNEY -->
+  <section id="journey">
+    <span class="snum">End to end</span>
+    <h2>The journey of one message</h2>
+    <p>Follow a single sensor reading from the device to the alarm. If you can narrate this, you understand the system.</p>
+    <ol class="steps">
+      <li><b>The ESP-32 builds a JSON reading.</b> Depending on its internal counter it's in a normal, stealth, or aggressive phase, and it stamps the <code class="ic">phase</code> into the message.</li>
+      <li><b>It POSTs the JSON</b> over Wi-Fi to the laptop at <code class="ic">http://172.20.10.3:8080/</code>.</li>
+      <li><b>The server receives it</b> in <code class="ic">ids_dl.py</code>, reads the <code class="ic">phase</code> (so the dashboard knows ground-truth), and appends the reading to a buffer of the last 10.</li>
+      <li><b>It builds 20 trend features</b> from those 10 messages (<code class="ic">window_features</code>).</li>
+      <li><b>The autoencoder scores the window</b> — a high reconstruction error means "this doesn't look like calm behaviour."</li>
+      <li><b>The error becomes an anomaly value</b> (0–1) and updates the <span class="em-ev">evidence</span> score: up when suspicious, leaking down when calm.</li>
+      <li><b>If evidence ≥ 50, the alarm fires.</b> <code class="ic">/feedback</code> now returns <code class="ic">1</code>, and the dashboard banner flips to ⚠ ATTACK DETECTED.</li>
+      <li><b>The dashboard polls</b> <code class="ic">/state</code> every 0.7&nbsp;s and redraws the temperature and evidence lines so the room sees it live.</li>
+    </ol>
+  </section>
+
+  <!-- ESP -->
+  <section id="esp">
+    <span class="snum">Part 1</span>
+    <h2>The ESP-32 device — a sensor that lies on schedule</h2>
+    <p>This C++ firmware pretends to be an IoT sensor. It connects to Wi-Fi, sends JSON every ~1&nbsp;second, and walks through attack phases driven by a counter. It also opens a tiny web server so the attacker AI can retune it.</p>
+
+    <h3>The attack phases (the important part)</h3>
+    <div class="pills">
+      <span class="pill normal">counter &lt; 15 · NORMAL</span>
+      <span class="pill stealth">counter &lt; 40 · STEALTH</span>
+      <span class="pill aggr">counter &lt; 55 · AGGRESSIVE</span>
+      <span class="pill">else · RESET</span>
+    </div>
+    <div class="code">
+      <div class="bar"><span class="d r"></span><span class="d y"></span><span class="d g"></span><span class="fn">esp32code.txt · generateJSON()</span></div>
+<pre><span class="k">if</span> (counter &lt; <span class="n">15</span>) {                 <span class="c">// NORMAL: jitter around baseline</span>
+  temperature = <span class="n">25</span> + <span class="f">random</span>(-<span class="n">1</span>, <span class="n">2</span>);
+}
+<span class="k">else if</span> (counter &lt; <span class="n">40</span>) {            <span class="c">// STEALTH: the sneaky phase</span>
+  phase = <span class="s">"stealth"</span>;
+  <span class="k">float</span> drift = <span class="n">0.1</span> + fuzz_level * <span class="n">0.1</span>;  <span class="c">// tiny step; attacker controls fuzz</span>
+  temperature += drift;                       <span class="c">// creep upward every message</span>
+  temperature = <span class="f">constrain</span>(temperature, <span class="n">22</span>, <span class="n">32</span>); <span class="c">// clamp INSIDE normal band!</span>
+}
+<span class="k">else if</span> (counter &lt; <span class="n">55</span>) {            <span class="c">// AGGRESSIVE: obvious tampering</span>
+  phase = <span class="s">"aggressive"</span>;
+  temperature += <span class="f">random</span>(<span class="n">3</span>, <span class="n">6</span>);           <span class="c">// big jumps</span>
+}
+<span class="k">else</span> { phase = <span class="s">"normal"</span>; counter = <span class="n">0</span>; }   <span class="c">// RESET the cycle</span></pre>
+    </div>
+    <div class="explain">
+      <div class="row"><div class="l">drift = 0.1 + fuzz*0.1</div><div class="r">The size of each sneaky step. With <code class="ic">fuzz=1</code> it's 0.2 per message. The attacker AI raises/lowers fuzz to trade speed for stealth.</div></div>
+      <div class="row"><div class="l">temperature += drift</div><div class="r">Add a little every message — this is the <em>ramp</em> that a per-message model can't see but a trend model can.</div></div>
+      <div class="row"><div class="l">constrain(…, 22, 32)</div><div class="r"><b>The whole trick.</b> It forces the poisoned value back into the sensor's usual range, so no threshold is ever crossed and each message looks innocent.</div></div>
+    </div>
+    <div class="call simple"><span class="lb">In plain English</span><p>Normal phase = "behave." Stealth phase = "lie a tiny bit more each second but stay inside believable limits." Aggressive phase = "stop pretending." The reset makes it loop so your demo repeats forever.</p></div>
+
+    <h3>The remote-control port</h3>
+    <div class="code">
+      <div class="bar"><span class="d r"></span><span class="d y"></span><span class="d g"></span><span class="fn">esp32code.txt · handleCommand()</span></div>
+<pre><span class="k">void</span> <span class="f">handleCommand</span>() {
+  <span class="k">if</span> (server.<span class="f">hasArg</span>(<span class="s">"fuzz"</span>))     fuzz_level    = server.<span class="f">arg</span>(<span class="s">"fuzz"</span>).<span class="f">toInt</span>();
+  <span class="k">if</span> (server.<span class="f">hasArg</span>(<span class="s">"interval"</span>)) send_interval = server.<span class="f">arg</span>(<span class="s">"interval"</span>).<span class="f">toInt</span>();
+  server.<span class="f">send</span>(<span class="n">200</span>, <span class="s">"text/plain"</span>, <span class="s">"OK"</span>);
+}</pre>
+    </div>
+    <p>This is why the attacker AI can steer the real device: it just makes an HTTP request like <code class="ic">/command?fuzz=1&amp;interval=900</code> and the ESP-32 updates its two knobs live. <code class="ic">fuzz</code> = how fast to drift; <code class="ic">interval</code> = how often to send.</p>
+    <div class="call ask"><span class="lb">A judge may ask</span><p><b>"Is this a real attack or just simulated numbers?"</b> — It's a real, networked device sending real HTTP traffic that a real detector processes; the sensor values are generated to reproduce a stealth data-integrity attack. The <em>detection pipeline</em> is exactly what you'd run on genuine sensor data — nothing about it is faked.</p></div>
+  </section>
+
+  <!-- BRAIN -->
+  <section id="brain">
+    <span class="snum">Part 2</span>
+    <h2>The brain — turning messages into a decision</h2>
+    <p>All the intelligence lives in <code class="ic">ids_common.py</code>, shared by the trainer and the server so they can never disagree. Two pieces matter: the <b>feature maths</b> and the <b>autoencoder</b>.</p>
+
+    <h3>Step A — trend features (<code class="ic">window_features</code>)</h3>
+    <p>The ESP-32 sends 7 raw fields, but we only compute trends on the four that an attacker drags: <b>temperature, humidity, sound_level, battery</b>. For each channel we compute 5 numbers → <b>4 × 5 = 20 features</b> per window.</p>
+    <div class="code">
+      <div class="bar"><span class="d r"></span><span class="d y"></span><span class="d g"></span><span class="fn">ids_common.py · window_features()</span></div>
+<pre><span class="k">for</span> ch <span class="k">in</span> DRIFT_CHANNELS:                 <span class="c"># temp, humidity, sound, battery</span>
+    series = np.array([r[ch] <span class="k">for</span> r <span class="k">in</span> window])
+    diffs  = np.<span class="f">diff</span>(series)               <span class="c"># step-to-step changes</span>
+    net_change     = series[-<span class="n">1</span>] - series[<span class="n">0</span>]   <span class="c"># total drift across the window</span>
+    signed_drift   = diffs.<span class="f">mean</span>()            <span class="c"># average step (direction matters)</span>
+    mono           = <span class="f">abs</span>(np.sign(diffs).mean()) <span class="c"># 1.0 == a perfectly steady ramp</span>
+    mean_abs_delta = np.<span class="f">abs</span>(diffs).mean()     <span class="c"># how fast it moves</span>
+    spread         = series.<span class="f">std</span>()             <span class="c"># how much it varies</span>
+    feats += [net_change, signed_drift, mono, mean_abs_delta, spread]</pre>
+    </div>
+    <div class="explain">
+      <div class="row"><div class="l">net_change</div><div class="r">Last value minus first value. ~0 for a calm device; large for a ramp.</div></div>
+      <div class="row"><div class="l">signed_drift</div><div class="r">Average step <em>with sign</em>. Random wobble averages to ~0; a steady climb stays positive.</div></div>
+      <div class="row"><div class="l">mono (monotonicity)</div><div class="r">Are the steps all the same direction? 1.0 = perfect one-way ramp (classic attack), ~0 = random.</div></div>
+      <div class="row"><div class="l">spread</div><div class="r">Standard deviation — natural jitter vs. an unnaturally smooth drag.</div></div>
+    </div>
+    <div class="call key"><span class="lb">Key idea</span><p>These features are engineered so they're near <b>zero</b> for a normal mean-reverting device but <b>grow</b> while an attacker drags the values. That is precisely the information a single message throws away. (We deliberately ignore the reported <code class="ic">interval</code> field — it carries no trend information and would just add noise.)</p></div>
+
+    <h3>Step B — the autoencoder (the deep model)</h3>
+    <p>An autoencoder squeezes its input through a narrow bottleneck and tries to rebuild it. Ours is a tiny neural net written by hand in NumPy:</p>
+    <div class="pills">
+      <span class="tag">20 inputs</span><span class="arr" style="min-width:22px">→</span>
+      <span class="tag">16</span><span class="arr" style="min-width:22px">→</span>
+      <span class="tag">6 (bottleneck)</span><span class="arr" style="min-width:22px">→</span>
+      <span class="tag">16</span><span class="arr" style="min-width:22px">→</span>
+      <span class="tag">20 outputs</span>
+    </div>
+    <div class="code">
+      <div class="bar"><span class="d r"></span><span class="d y"></span><span class="d g"></span><span class="fn">ids_common.py · TemporalAutoencoder</span></div>
+<pre><span class="k">def</span> <span class="f">_forward</span>(self, x):                 <span class="c"># push data through the network</span>
+    h1  = np.<span class="f">tanh</span>(x @ self.W1 + self.b1)   <span class="c"># encoder</span>
+    z   = np.<span class="f">tanh</span>(h1 @ self.W2 + self.b2)  <span class="c"># the 6-number bottleneck</span>
+    h2  = np.<span class="f">tanh</span>(z @ self.W3 + self.b3)   <span class="c"># decoder</span>
+    out = h2 @ self.W4 + self.b4              <span class="c"># reconstruction (20 numbers)</span>
+    <span class="k">return</span> out, (h1, z, h2)
+
+<span class="k">def</span> <span class="f">recon_error</span>(self, X):              <span class="c"># the anomaly signal</span>
+    Xs = self.<span class="f">_standardise</span>(X)
+    out, _ = self.<span class="f">_forward</span>(Xs)
+    <span class="k">return</span> ((out - Xs) ** <span class="n">2</span>).mean(axis=<span class="n">1</span>)  <span class="c"># big error = un-normal</span></pre>
+    </div>
+    <div class="call simple"><span class="lb">In plain English</span><p>We train it <b>only on normal windows</b>, so it becomes an expert at rebuilding calm behaviour and clumsy at everything else. When a stealth window (with big drift features it never saw in training) comes in, it rebuilds it badly → high error → anomaly. The reconstruction error <em>is</em> the "how weird is this?" score.</p></div>
+    <div class="call ask"><span class="lb">A judge may ask</span><p><b>"Why write the neural network in NumPy instead of TensorFlow/PyTorch?"</b> — Because the model is tiny (a few hundred weights), so a heavyweight framework is overkill. Pure NumPy means it runs in the same light environment as the rest of the code with zero extra dependencies, starts instantly, and we understand every line — nothing is hidden in a library. We implemented the forward pass, back-propagation, and the Adam optimizer ourselves.</p></div>
+  </section>
+
+  <!-- SERVER -->
+  <section id="server">
+    <span class="snum">Part 3</span>
+    <h2>The IDS server — where detection actually happens</h2>
+    <p><code class="ic">ids_dl.py</code> is a Flask web server. It receives readings, runs the pipeline, keeps the evidence score, and serves the dashboard. The heart is <code class="ic">process_reading()</code>.</p>
+    <div class="code">
+      <div class="bar"><span class="d r"></span><span class="d y"></span><span class="d g"></span><span class="fn">ids_dl.py · process_reading() — the core</span></div>
+<pre><span class="c"># 1) score the WINDOW, not a single message</span>
+<span class="k">if</span> len(buf) == WINDOW:
+    err  = AE.<span class="f">recon_error</span>(window_features(list(buf)))[<span class="n">0</span>]
+    anom = <span class="f">sigmoid</span>((err - AE.threshold) / (<span class="n">0.5</span> * AE.threshold))
+<span class="k">else</span>:
+    anom = <span class="n">0.0</span>                              <span class="c"># not enough history yet</span>
+
+<span class="c"># 2) evidence: build up fast when suspicious, leak away when calm</span>
+delta = EVIDENCE_GAIN * (anom - ANOM_BIAS)     <span class="c"># GAIN=7, BIAS=0.40</span>
+<span class="k">if</span> delta &gt;= <span class="n">0</span>:
+    evidence = <span class="f">clip</span>(evidence + delta, <span class="n">0</span>, <span class="n">100</span>)
+<span class="k">else</span>:
+    evidence = <span class="f">clip</span>(evidence * EVIDENCE_LEAK + delta, <span class="n">0</span>, <span class="n">100</span>)  <span class="c"># LEAK=0.90</span>
+
+new_alarm = <span class="n">1</span> <span class="k">if</span> evidence &gt;= ALARM_LEVEL <span class="k">else</span> <span class="n">0</span>   <span class="c"># ALARM=50 → /feedback</span></pre>
+    </div>
+    <div class="explain">
+      <div class="row"><div class="l">err → anom</div><div class="r">Turn the raw reconstruction error into a 0–1 "anomaly" value with a sigmoid centred on the trained threshold. Above threshold → toward 1; below → toward 0.</div></div>
+      <div class="row"><div class="l">delta = 7·(anom − 0.4)</div><div class="r">If a window is more than 40% anomalous, evidence <em>grows</em>; if less, it <em>shrinks</em>. The 0.4 bias is what stops normal noise from ever building an alarm.</div></div>
+      <div class="row"><div class="l">grow vs leak</div><div class="r">Suspicion adds directly (fast to alarm); calm multiplies by 0.9 first (fast to clear). This asymmetry gives a crisp alarm that also resets quickly after the attack stops.</div></div>
+      <div class="row"><div class="l">evidence ≥ 50</div><div class="r">The single yes/no that <code class="ic">/feedback</code> returns and the dashboard banner shows.</div></div>
+    </div>
+
+    <h4>Worked example — watch the evidence climb</h4>
+    <p>During a stealth attack each window scores ~0.9 anomalous, so <code class="ic">delta = 7 × (0.9 − 0.4) = +3.5</code> per message:</p>
+    <div class="wrapx"><table class="tbl num">
+      <tr><th>Message #</th><th>anom</th><th>delta</th><th>evidence</th><th>alarm?</th></tr>
+      <tr><td>calm</td><td>0.15</td><td>−1.75</td><td>~0</td><td>no</td></tr>
+      <tr><td>+1</td><td>0.90</td><td>+3.5</td><td>3.5</td><td>no</td></tr>
+      <tr><td>+5</td><td>0.90</td><td>+3.5</td><td>17.5</td><td>no</td></tr>
+      <tr><td>+10</td><td>0.90</td><td>+3.5</td><td>35.0</td><td>no</td></tr>
+      <tr><td>+14</td><td>0.90</td><td>+3.5</td><td class="hit">49.0</td><td>almost</td></tr>
+      <tr><td>+15</td><td>0.90</td><td>+3.5</td><td class="hit">52.5</td><td class="hit">⚠ YES</td></tr>
+    </table></div>
+    <p>So the alarm fires roughly <b>15 messages into the drift</b> — while the temperature is still a perfectly normal-looking ~30&nbsp;°C. A per-message model gets 0.15 every time and never moves.</p>
+
+    <h3>Live mode from the real device</h3>
+    <div class="code">
+      <div class="bar"><span class="d r"></span><span class="d y"></span><span class="d g"></span><span class="fn">ids_dl.py · _apply_live_phase()</span></div>
+<pre>is_attack  = phase <span class="k">in</span> (<span class="s">"stealth"</span>, <span class="s">"aggressive"</span>)
+was_attack = _prev_phase <span class="k">in</span> (<span class="s">"stealth"</span>, <span class="s">"aggressive"</span>)
+<span class="k">if</span> is_attack <span class="k">and</span> <span class="k">not</span> was_attack:      <span class="c"># attack just started → fresh scoreboard</span>
+    counts.<span class="f">update</span>(caught=<span class="n">0</span>, slipped=<span class="n">0</span>, old_caught=<span class="n">0</span>)
+attack_active = is_attack</pre>
+    </div>
+    <p>Because the ESP-32 stamps its <code class="ic">phase</code> into every message, the server knows the ground truth automatically — it shades the real attack on the dashboard and keeps an honest caught/slipped scoreboard <em>without anyone clicking a button</em>. That's what makes the live demo self-driving.</p>
+
+    <h3>The web endpoints</h3>
+    <div class="wrapx"><table class="tbl">
+      <tr><th>Endpoint</th><th>What it does</th></tr>
+      <tr><td><code class="ic">POST /</code></td><td>Receive one sensor reading → run the pipeline.</td></tr>
+      <tr><td><code class="ic">GET /feedback</code></td><td>Return <code class="ic">1</code> if currently detecting, else <code class="ic">0</code>. (Simple text — this is what the attacker AI reads.)</td></tr>
+      <tr><td><code class="ic">GET /state</code></td><td>Return JSON of recent history + scores; the dashboard polls this every 0.7&nbsp;s.</td></tr>
+      <tr><td><code class="ic">GET /</code> (in a browser)</td><td>Serve the live dashboard HTML.</td></tr>
+      <tr><td><code class="ic">/reset</code></td><td>Clear all state for a clean demo run.</td></tr>
+    </table></div>
+  </section>
+
+  <!-- OLD -->
+  <section id="old">
+    <span class="snum">Part 4</span>
+    <h2>The old system — our baseline (and why it loses)</h2>
+    <p>To prove SENTINEL is better, we run the previous approach side-by-side on the same live data: an <b>IsolationForest</b> in <code class="ic">ids_ml.py</code> / loaded inside <code class="ic">ids_dl.py</code>.</p>
+    <div class="code">
+      <div class="bar"><span class="d r"></span><span class="d y"></span><span class="d g"></span><span class="fn">ids_dl.py · _old_scores() — the legacy model</span></div>
+<pre>X    = OLD_SCALER.<span class="f">transform</span>([features])   <span class="c"># all 7 raw fields of ONE message</span>
+pred = OLD_MODEL.<span class="f">predict</span>(X)[<span class="n">0</span>]           <span class="c"># -1 = anomaly, 1 = normal</span>
+detected = <span class="n">1</span> <span class="k">if</span> pred == -<span class="n">1</span> <span class="k">else</span> <span class="n">0</span></pre>
+    </div>
+    <div class="call simple"><span class="lb">In plain English — what is IsolationForest?</span><p>It's a classic anomaly detector that repeatedly makes random splits of the data. Weird points get "isolated" in very few splits, normal points take many. Fast, popular, and effective — but it looks at <b>one message at a time</b>. A stealth reading of 30&nbsp;°C sits comfortably among normal readings, so it's never isolated → never flagged. It only wakes up in the aggressive phase.</p></div>
+    <div class="wrapx"><table class="tbl">
+      <tr><th></th><th>Legacy per-message IDS</th><th class="hit">SENTINEL temporal IDS</th></tr>
+      <tr><td>Looks at</td><td>1 message, 7 raw fields</td><td class="hit">Window of 10, 20 trend features</td></tr>
+      <tr><td>Stealth phase</td><td class="miss">Blind — every reading passes</td><td class="hit">Evidence climbs, alarm trips mid-drift</td></tr>
+      <tr><td>Aggressive phase</td><td>Catches the obvious spikes</td><td class="hit">Catches these too</td></tr>
+      <tr><td>Adaptive attacker</td><td class="miss">Fooled by low-fuzz drift</td><td class="hit">Sees the drift regardless</td></tr>
+    </table></div>
+  </section>
+
+  <!-- ADV -->
+  <section id="adv">
+    <span class="snum">Part 5</span>
+    <h2>The attacker AI — proving robustness</h2>
+    <p>A stronger test than "does it catch a fixed attack?" is "can a smart attacker <em>evade</em> it?" So we gave the attacker a brain: <code class="ic">ai_controller_ml.py</code>.</p>
+    <ol class="steps">
+      <li><b>Guess stealthy settings.</b> Try 8 random <code class="ic">(fuzz, interval)</code> combos and, using a <em>surrogate</em> model (the old IsolationForest), keep the one that looks most normal.</li>
+      <li><b>Command the real device.</b> Send those settings to the ESP-32's <code class="ic">/command</code> port.</li>
+      <li><b>Check if it worked.</b> Read the IDS <code class="ic">/state</code> to see whether it got detected, and track a running "stealth success rate."</li>
+    </ol>
+    <div class="code">
+      <div class="bar"><span class="d r"></span><span class="d y"></span><span class="d g"></span><span class="fn">ai_controller_ml.py · best_settings()</span></div>
+<pre><span class="k">for</span> _ <span class="k">in</span> range(CANDIDATES):                <span class="c"># try 8 options</span>
+    f  = random.<span class="f">randint</span>(<span class="n">1</span>, <span class="n">3</span>)             <span class="c"># candidate fuzz</span>
+    iv = random.<span class="f">randint</span>(<span class="n">400</span>, <span class="n">1200</span>)        <span class="c"># candidate interval</span>
+    X  = scaler.<span class="f">transform</span>([simulate_features(f, iv)])
+    score = model.<span class="f">decision_function</span>(X)[<span class="n">0</span>]  <span class="c"># higher = looks more normal</span>
+    candidates.append((f, iv, score))
+<span class="k">return</span> <span class="f">max</span>(candidates, key=<span class="k">lambda</span> c: c[<span class="n">2</span>])  <span class="c"># pick the stealthiest</span></pre>
+    </div>
+    <div class="call key"><span class="lb">Key idea — why this is a fair, hard test</span><p>The attacker optimizes against a <b>surrogate</b> (its best guess of the defender — here the old-style model). It learns to pick low <span class="em-sn">fuzz</span> (the slowest drift), which reliably fools a per-message detector. But SENTINEL watches the <em>trend</em>, so even the "stealthiest" drift the attacker can find still leaves a rising signature. Result: its success rate against SENTINEL stays near <span class="em-ev">0%</span>.</p></div>
+    <div class="call ask"><span class="lb">A judge may ask</span><p><b>"Isn't it cheating that the attacker uses the old model, not yours?"</b> — No, that's realistic: a real attacker doesn't have your model, so they optimize against their best assumption of a standard detector. It's exactly the black-box situation defenders face. That we still catch it is the point.</p></div>
+  </section>
+
+  <!-- TRAIN -->
+  <section id="train">
+    <span class="snum">Part 6</span>
+    <h2>How the model was trained</h2>
+    <p><code class="ic">train_dl_ids.py</code> creates the autoencoder file. The philosophy: <b>train on normal only</b>, then anything it can't reconstruct at test time is, by definition, not normal.</p>
+    <div class="code">
+      <div class="bar"><span class="d r"></span><span class="d y"></span><span class="d g"></span><span class="fn">train_dl_ids.py · main()</span></div>
+<pre>train = <span class="f">normal_only_stream</span>(<span class="n">6000</span>, seed=<span class="n">1</span>)   <span class="c"># 6000 NORMAL readings, no attacks</span>
+Xtrain, _ = <span class="f">windows_from</span>(train)          <span class="c"># slice into overlapping 10-msg windows</span>
+ae = <span class="f">TemporalAutoencoder</span>(seed=<span class="n">0</span>)
+ae.<span class="f">fit</span>(Xtrain, epochs=<span class="n">400</span>, lr=<span class="n">3e-3</span>, batch=<span class="n">64</span>)  <span class="c"># Adam + MSE, our own code</span>
+ae.<span class="f">save</span>(<span class="s">"dl_ids_model.npz"</span>)
+
+<span class="c"># validate on an UNSEEN mixed stream (different seed) that has all phases</span>
+test = <span class="f">simulate_stream</span>(<span class="n">4000</span>, fuzz=<span class="n">1</span>, seed=<span class="n">7</span>)
+<span class="c"># → normal windows: low error | stealth &amp; aggressive: high error (flagged)</span></pre>
+    </div>
+    <div class="explain">
+      <div class="row"><div class="l">normal_only_stream</div><div class="r">Generates calm readings the model learns from. It <b>never sees an attack</b> during training — this is unsupervised anomaly detection.</div></div>
+      <div class="row"><div class="l">threshold = 99th percentile</div><div class="r">After training, the cutoff is set so ~99% of normal windows fall below it — i.e. ~1% false-alarm rate on known-good data.</div></div>
+      <div class="row"><div class="l">different seed for test</div><div class="r">Training used seed 1; validation uses seed 7 — <b>fresh data it never saw</b>, so good scores aren't just memorization (guards against overfitting).</div></div>
+    </div>
+    <div class="call ask"><span class="lb">A judge may ask</span><p><b>"Why not train on attack examples too (supervised)?"</b> — Because real attacks are rare, varied, and often <em>never-seen-before</em>. If we only learned known attacks, a new trick would slip by. Learning "normal" and flagging any deviation catches novel attacks too — that's the strength of anomaly detection.</p></div>
+  </section>
+
+  <!-- DASH -->
+  <section id="dash">
+    <span class="snum">The demo view</span>
+    <h2>Reading the live dashboard</h2>
+    <p>Open <code class="ic">http://172.20.10.3:8080/</code> in a browser during the demo. Top to bottom:</p>
+    <ul class="clean">
+      <li><b>The banner</b> — green "✓ Traffic normal" flips to a pulsing red <span class="em-at">⚠ ATTACK DETECTED</span> the moment evidence crosses 50. It even labels the source as "ESP-32 (live)."</li>
+      <li><b>Panel 1 — the sensor reading</b> (<span class="em-sn">amber line</span>) with the device's "usual range" shaded. During stealth the line climbs but stays in the band — visually proving "each reading looks fine."</li>
+      <li><b>Panel 2 — who notices?</b> The <span class="em-ev">green evidence line</span> (SENTINEL) rises and crosses the dashed alarm; the <span class="em-lg">grey line</span> (old system) stays flat through the whole stealth window.</li>
+      <li><b>The scoreboard tiles</b> — caught / slipped / live catch-rate / "old system caught," updating in real time.</li>
+    </ul>
+    <div class="call simple"><span class="lb">What to say while pointing at the screen</span><p>"Watch the amber reading — it never leaves the normal band, so a human or an old detector sees nothing. But the green line, our evidence, is quietly climbing… and there — it crosses the alarm and the banner turns red. The grey line, the old system, is still flat. Same data, two verdicts."</p></div>
+  </section>
+
+  <!-- RUN -->
+  <section id="run">
+    <span class="snum">Operations</span>
+    <h2>How to run the whole demo</h2>
+    <h4>Prerequisites</h4>
+    <ul class="clean">
+      <li>An ESP-32 board + USB cable; Arduino IDE with the ESP32 board package installed.</li>
+      <li>Laptop and ESP-32 on the same Wi-Fi (<code class="ic">Vishal_Kr</code>) that gives out <code class="ic">172.20.10.x</code> addresses.</li>
+      <li>Python environment (<code class="ic">.venv</code>) with <code class="ic">numpy</code>, <code class="ic">scikit-learn</code>, <code class="ic">flask</code>. Model files present in the folder.</li>
+    </ul>
+    <div class="grid2">
+      <div class="card"><h4>Terminal 1 — the IDS</h4>
+        <div class="code" style="margin:8px 0 0"><div class="bar"><span class="d r"></span><span class="d y"></span><span class="d g"></span><span class="fn">laptop</span></div><pre>./.venv/bin/python ids_dl.py
+<span class="c"># dashboard → http://172.20.10.3:8080/</span></pre></div>
+      </div>
+      <div class="card"><h4>Terminal 2 — the attacker AI</h4>
+        <div class="code" style="margin:8px 0 0"><div class="bar"><span class="d r"></span><span class="d y"></span><span class="d g"></span><span class="fn">laptop</span></div><pre>./.venv/bin/python ai_controller_ml.py
+<span class="c"># Ctrl+C to stop; prints stealth-success rate</span></pre></div>
+      </div>
+    </div>
+    <p style="margin-top:14px"><b>The ESP-32:</b> upload <code class="ic">esp32code.txt</code> from the Arduino IDE. On boot it joins Wi-Fi and starts sending — it auto-cycles normal → stealth → aggressive, so you don't touch anything. If macOS shows a firewall prompt when the server starts, click <b>Allow</b>.</p>
+    <div class="call warn"><span class="lb">If nothing shows up</span><p>Check the two IPs match your network (the server prints the address it binds to; the ESP-32 prints its IP to Serial at 921600 baud). Both must be on <code class="ic">Vishal_Kr</code>. Update <code class="ic">ESP32_IP</code> at the top of <code class="ic">ai_controller_ml.py</code> if the board got a different address.</p></div>
+  </section>
+
+  <!-- RESULTS -->
+  <section id="results">
+    <span class="snum">Evidence</span>
+    <h2>Results &amp; what they prove</h2>
+    <div class="grid2">
+      <div class="card"><h4 class="em-ev">Adversary success vs SENTINEL: ~0%</h4><p style="margin:0">The adaptive attacker could not slip a sustained drift past the temporal model in our runs.</p></div>
+      <div class="card"><h4 class="em-sn">Alarm fired at ~30&nbsp;°C</h4><p style="margin:0">Detection happened while the reading was still inside the normal band — no threshold was ever crossed.</p></div>
+      <div class="card"><h4 class="em-at">Old model in stealth: ~0 caught</h4><p style="margin:0">The per-message baseline only reacted once the aggressive spikes began.</p></div>
+      <div class="card"><h4>Latency: mid-stealth</h4><p style="margin:0">Evidence crosses the alarm as soon as the drift is statistically undeniable — far earlier than any per-message rule.</p></div>
+    </div>
+    <div class="call key"><span class="lb">The one-sentence result</span><p>On identical live traffic, SENTINEL detected a stealth attack that the standard detector missed entirely — and it held up even against an attacker actively trying to evade it.</p></div>
+  </section>
+
+  <!-- QA -->
+  <section id="qa">
+    <span class="snum">Preparation</span>
+    <h2>Judge Q&amp;A — be ready for anything</h2>
+    <p>Click any question to reveal a strong, concise answer. Rehearse these out loud.</p>
+
+    <div class="qcat">Concept &amp; motivation</div>
+    <details class="qa"><summary>What problem does your project solve?</summary><div class="a"><p>Detecting <b>stealth data-integrity attacks</b> on IoT sensors — slow tampering where each reading stays inside normal limits, so traditional per-message detectors never fire. We catch the abnormal <em>trend</em> over time instead of judging single values.</p></div></details>
+    <details class="qa"><summary>What exactly is a "stealth" attack here?</summary><div class="a"><p>The compromised device nudges its readings a fraction each message and clamps them inside the sensor's usual range. No single value is anomalous; only the sustained one-directional drift reveals it.</p></div></details>
+    <details class="qa"><summary>Why can't a normal IDS catch it?</summary><div class="a"><p>A per-message model asks "is this value wrong?" For a stealth attack the answer is always "no," because every value is inside the normal band. It has no memory of previous messages, so it can't see a drift.</p></div></details>
+    <details class="qa"><summary>What does "temporal" mean and why does it matter?</summary><div class="a"><p>Temporal = across time/sequence. We look at 10 consecutive messages together, so we can measure movement (drift, direction, steadiness). That movement is exactly what a single-message view discards.</p></div></details>
+    <details class="qa"><summary>What's the single biggest innovation?</summary><div class="a"><p>Reframing detection from "is this value bad?" to "is this behaviour drifting?", implemented as trend-features → a normal-only autoencoder → an accumulating evidence score. Plus we stress-test it with an adaptive attacker AI.</p></div></details>
+
+    <div class="qcat">Machine learning / deep learning</div>
+    <details class="qa"><summary>What is an autoencoder and why use one?</summary><div class="a"><p>A neural network that compresses input to a small bottleneck and reconstructs it. Trained only on normal data, it reconstructs normal patterns well and abnormal ones poorly. The reconstruction error becomes our anomaly score. It's ideal for anomaly detection when you have lots of "normal" and few/no labelled attacks.</p></div></details>
+    <details class="qa"><summary>Is this supervised or unsupervised?</summary><div class="a"><p>Unsupervised anomaly detection. We never label attacks during training — we only show the model normal behaviour and flag deviations. That lets us catch attacks we've never seen.</p></div></details>
+    <details class="qa"><summary>What are your features and why those?</summary><div class="a"><p>For four drift-prone channels (temperature, humidity, sound, battery) we compute five trend statistics each — net change, signed drift, monotonicity, mean step size, spread — for 20 features. They're ~0 for a calm device and grow during a drag, so they make the attack visible.</p></div></details>
+    <details class="qa"><summary>How do you set the detection threshold?</summary><div class="a"><p>After training on normal data we set the per-window cutoff to the 99th percentile of normal reconstruction errors — about a 1% false-alarm rate on known-good data. The live evidence alarm is then a separate accumulation crossing 50.</p></div></details>
+    <details class="qa"><summary>Why NumPy instead of TensorFlow/PyTorch?</summary><div class="a"><p>The model is tiny, so a big framework is unnecessary. Pure NumPy = no heavy dependencies, instant startup, and full transparency — we wrote the forward pass, back-propagation, and Adam optimizer ourselves, so we can explain every line.</p></div></details>
+    <details class="qa"><summary>How did you avoid overfitting / memorization?</summary><div class="a"><p>We validate on a freshly generated stream with a different random seed than training. Good scores on unseen data show the model learned the concept of "normal," not specific samples. The bottleneck also forces it to generalize rather than copy.</p></div></details>
+    <details class="qa"><summary>Why a window of 10?</summary><div class="a"><p>Long enough to reveal a trend, short enough to react quickly. The stealth phase runs ~25 messages, so a 10-message window sits comfortably inside it and fires partway through.</p></div></details>
+    <details class="qa"><summary>What is the evidence / CUSUM mechanism?</summary><div class="a"><p>Instead of alarming on one suspicious window (noisy), we accumulate: each anomalous window adds to a running score, calm windows leak it away. Only a <em>sustained</em> attack pushes it past 50. It's a CUSUM-style change detector that makes the alarm both sensitive and stable.</p></div></details>
+
+    <div class="qcat">Security &amp; robustness</div>
+    <details class="qa"><summary>What's your threat model?</summary><div class="a"><p>A compromised-but-live sensor (insider/firmware compromise) that reports plausible-but-false data to mislead the system consuming it. We assume the attacker wants to stay undetected, so they drift slowly.</p></div></details>
+    <details class="qa"><summary>Could a clever attacker still evade you?</summary><div class="a"><p>To beat a trend detector they'd have to drift so slowly it's below the sensor's natural noise — but then the attack is so slow it's practically harmless, and the drift is still monotonic so evidence still accumulates, just later. We demonstrate an adaptive attacker trying its best and still failing.</p></div></details>
+    <details class="qa"><summary>Both systems catch the aggressive phase — so what's the point?</summary><div class="a"><p>The aggressive phase is the easy case included for contrast. The whole value is the <b>stealth</b> phase, which the old system misses completely and we catch. That's the gap that matters in the real world.</p></div></details>
+    <details class="qa"><summary>Isn't detecting mid-drift "too late"?</summary><div class="a"><p>No — it's as early as is mathematically possible while readings still look normal, and vastly earlier than a per-message rule which <em>never</em> fires during stealth. We alarm the moment the trend is statistically undeniable.</p></div></details>
+
+    <div class="qcat">Implementation</div>
+    <details class="qa"><summary>How does the ESP-32 talk to the server?</summary><div class="a"><p>Over Wi-Fi it sends an HTTP <code class="ic">POST</code> with a small JSON body to <code class="ic">http://172.20.10.3:8080/</code> about once a second. The server parses the JSON in Flask and runs the pipeline.</p></div></details>
+    <details class="qa"><summary>What is the <code class="ic">phase</code> field for?</summary><div class="a"><p>It's the device's ground-truth label (normal/stealth/aggressive) so the dashboard can shade the real attack and keep an honest scoreboard automatically — nobody has to press a button during the live demo.</p></div></details>
+    <details class="qa"><summary>What does <code class="ic">/feedback</code> return, and who uses it?</summary><div class="a"><p>Plain text <code class="ic">1</code> or <code class="ic">0</code> — currently detecting or not. The attacker AI reads it (and the richer <code class="ic">/state</code>) to learn whether its evasion is working.</p></div></details>
+    <details class="qa"><summary>How does the dashboard stay live?</summary><div class="a"><p>The page polls <code class="ic">GET /state</code> every 0.7&nbsp;seconds for the latest history and scores, then redraws the charts and banner on an HTML canvas. No page reloads.</p></div></details>
+    <details class="qa"><summary>Why keep the old IsolationForest at all?</summary><div class="a"><p>To run it side-by-side on identical live data — it's the honest baseline that visually proves our improvement, live, on the same screen.</p></div></details>
+  </section>
+
+  <!-- LIMITS -->
+  <section id="limits">
+    <span class="snum">Honesty</span>
+    <h2>Limitations &amp; future work</h2>
+    <p>Judges respect a team that knows its own edges. Own these confidently:</p>
+    <ul class="clean">
+      <li><b>Single-device demo.</b> The design keeps one buffer per stream, so scaling to many devices is straightforward — but we haven't load-tested hundreds.</li>
+      <li><b>Synthetic sensor values.</b> The values are generated to reproduce a stealth attack; the next step is wiring a real sensor. The detection pipeline is unchanged either way.</li>
+      <li><b>"Normal" can shift over time.</b> A real deployment would periodically retrain on recent healthy data so seasonal/gradual legitimate change isn't mistaken for an attack.</li>
+      <li><b>Bigger models possible.</b> A recurrent model (LSTM/GRU) could capture longer patterns; we chose a tiny transparent net on purpose for speed and explainability.</li>
+      <li><b>Out of scope:</b> transport security (TLS), device authentication — complementary defences, not what this project targets.</li>
+    </ul>
+  </section>
+
+  <!-- CHEAT -->
+  <section id="cheat">
+    <span class="snum">Revision</span>
+    <h2>Cheat sheet — numbers to memorize</h2>
+    <div class="sheet">
+      <div class="r"><div class="k">Window size</div><div class="v">10 consecutive messages</div></div>
+      <div class="r"><div class="k">Raw fields sent</div><div class="v">7 (temp, humidity, movement, sound, battery, fuzz, interval)</div></div>
+      <div class="r"><div class="k">Drift channels used</div><div class="v">4 (temp, humidity, sound, battery)</div></div>
+      <div class="r"><div class="k">Features per window</div><div class="v">20 = 4 channels × 5 stats</div></div>
+      <div class="r"><div class="k">Autoencoder shape</div><div class="v">20 → 16 → 6 → 16 → 20 (tanh)</div></div>
+      <div class="r"><div class="k">Training</div><div class="v">normal-only, Adam, MSE, 400 epochs; threshold = 99th percentile</div></div>
+      <div class="r"><div class="k">Evidence rule</div><div class="v">delta = 7 × (anom − 0.4); grow, or leak ×0.9 when calm</div></div>
+      <div class="r"><div class="k">Alarm level</div><div class="v">evidence ≥ 50</div></div>
+      <div class="r"><div class="k">ESP-32 phases</div><div class="v">counter &lt;15 normal · &lt;40 stealth · &lt;55 aggressive · else reset</div></div>
+      <div class="r"><div class="k">Network</div><div class="v">laptop 172.20.10.3 · ESP-32 172.20.10.4 · port 8080 · Wi-Fi Vishal_Kr</div></div>
+      <div class="r"><div class="k">Dashboard refresh</div><div class="v">polls /state every 0.7 s</div></div>
+      <div class="r"><div class="k">One-line thesis</div><div class="v">judge the trend across many messages, not one value</div></div>
+    </div>
+    <div class="call key" style="margin-top:22px"><span class="lb">Your closing line</span><p>"We built a temporal deep-learning IDS that catches the attack that hides in plain sight — proven live on real hardware, against an attacker actively trying to evade it, while the standard detector stayed blind."</p></div>
+  </section>
+
+  <div class="foot">SENTINEL · Temporal Deep-Learning IDS for IoT — full study guide. Pair this with the slide deck for presenting; use this to answer anything.</div>
+</main>
+</div>
+
+<script>
+(function(){
+  // reading progress
+  const prog=document.getElementById('prog');
+  addEventListener('scroll',()=>{
+    const h=document.documentElement;
+    const max=h.scrollHeight-h.clientHeight;
+    prog.style.width=(max>0?(h.scrollTop/max*100):0)+'%';
+  },{passive:true});
+
+  // scroll-spy TOC highlight
+  const links=[...document.querySelectorAll('#tocList a')];
+  const map={}; links.forEach(a=>map[a.getAttribute('href').slice(1)]=a);
+  const secs=[...document.querySelectorAll('section[id], .hero[id]')];
+  const io=new IntersectionObserver((ents)=>{
+    ents.forEach(e=>{
+      if(e.isIntersecting){
+        links.forEach(l=>l.classList.remove('on'));
+        const a=map[e.target.id]; if(a)a.classList.add('on');
+      }
+    });
+  },{rootMargin:'-45% 0px -50% 0px',threshold:0});
+  secs.forEach(s=>io.observe(s));
+
+  // smooth-scroll + close TOC on mobile after click
+  const toc=document.getElementById('toc');
+  links.forEach(a=>a.addEventListener('click',e=>{
+    const id=a.getAttribute('href').slice(1); const t=document.getElementById(id);
+    if(t){ e.preventDefault(); t.scrollIntoView({behavior:'smooth',block:'start'});
+      history.replaceState(null,'','#'+id);
+      if(matchMedia('(max-width:900px)').matches) toc.open=false;
+    }
+  }));
+})();
+</script>

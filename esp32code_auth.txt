@@ -1,0 +1,190 @@
+#include <Arduino.h>
+#include <WiFi.h>
+#include <HTTPClient.h>
+#include <WebServer.h>
+#include "mbedtls/md.h"          // for HMAC-SHA256 (built into ESP32)
+
+// Must be the SAME network that the gateway laptop is on.
+const char* ssid = "Vishal_Kr";
+const char* password = "123456789";
+
+// Laptop running ids_auth_gateway.py (the AUTH GATEWAY, port 8080).
+// <-- IMPORTANT: this MUST be the laptop's CURRENT IP (ipconfig getifaddr en0).
+// It changes whenever the Wi-Fi/network changes - update it and re-upload.
+const char* serverURL = "http://172.20.10.3:8080";
+
+// Shared secret - MUST match SECRET in device_auth.py exactly.
+const String AUTH_SECRET = "SENTINEL-shared-device-key-change-me";
+
+WebServer server(80);
+
+int fuzz_level = 1;
+int send_interval = 1000;
+
+int counter = 0;
+bool attack_mode = false;
+
+// ---- HMAC-SHA256(key, msg) -> lowercase hex string (matches Python hmac) ----
+String hmacSha256(String key, String msg) {
+  byte hmacResult[32];
+  mbedtls_md_context_t ctx;
+  mbedtls_md_init(&ctx);
+  mbedtls_md_setup(&ctx, mbedtls_md_info_from_type(MBEDTLS_MD_SHA256), 1);
+  mbedtls_md_hmac_starts(&ctx, (const unsigned char *) key.c_str(), key.length());
+  mbedtls_md_hmac_update(&ctx, (const unsigned char *) msg.c_str(), msg.length());
+  mbedtls_md_hmac_finish(&ctx, hmacResult);
+  mbedtls_md_free(&ctx);
+
+  String out = "";
+  for (int i = 0; i < 32; i++) {
+    char hex[3];
+    sprintf(hex, "%02x", (int) hmacResult[i]);
+    out += hex;
+  }
+  return out;
+}
+
+void handleCommand() {
+  if (server.hasArg("fuzz"))
+    fuzz_level = server.arg("fuzz").toInt();
+
+  if (server.hasArg("interval"))
+    send_interval = server.arg("interval").toInt();
+
+  Serial.println("\n[AI CONTROL UPDATE]");
+  Serial.print("Fuzz: "); Serial.println(fuzz_level);
+  Serial.print("Interval: "); Serial.println(send_interval);
+
+  server.send(200, "text/plain", "OK");
+}
+
+String generateJSON() {
+  static float temperature = 25;
+  static float humidity = 60;
+  static float sound = 40;
+  static float battery = 80;
+
+  static int counter = 5;
+  counter++;
+
+  int movement = random(0, 2);
+
+  // phase label sent to the IDS so the dashboard can shade the real attack.
+  String phase = "normal";
+
+  if (counter < 15) {
+    Serial.println("[NORMAL PHASE]");
+    phase = "normal";
+
+    temperature = 25 + random(-1, 2);
+    humidity = 60 + random(-2, 2);
+    sound = 40 + random(-2, 2);
+    battery = 80 + random(-1, 1);
+  }
+  else if (counter < 40) {
+    Serial.println("[STEALTH ATTACK]");
+    phase = "stealth";
+
+    float drift = 0.1 + fuzz_level * 0.1;
+
+    temperature += drift;
+    humidity += drift * 0.5;
+    sound += drift * 0.7;
+    battery -= drift * 0.2;
+
+
+    temperature = constrain(temperature, 22, 32);
+    humidity = constrain(humidity, 45, 70);
+    sound = constrain(sound, 35, 50);
+  }
+  else if (counter < 55) {
+    Serial.println("[AGGRESSIVE ATTACK] 🚨");
+    phase = "aggressive";
+
+
+    temperature += random(3, 6);   // big jump
+    humidity += random(5, 10);
+    sound += random(10, 20);
+    battery -= random(5, 10);
+
+    // allow abnormal range
+    temperature = constrain(temperature, 22, 80);
+    humidity = constrain(humidity, 40, 120);
+    sound = constrain(sound, 30, 200);
+  }
+  else {
+    Serial.println("[RESET]");
+    phase = "normal";
+
+    // back to baseline so the next cycle starts clean
+    temperature = 25;
+    humidity = 60;
+    sound = 40;
+    battery = 80;
+
+    counter = 0;  // restart cycle
+  }
+
+  String json = "{";
+  json += "\"device\":\"military_compromised\",";
+  json += "\"temperature\":" + String(temperature, 2) + ",";
+  json += "\"humidity\":" + String(humidity, 2) + ",";
+  json += "\"movement\":" + String(movement) + ",";
+  json += "\"sound_level\":" + String(sound, 2) + ",";
+  json += "\"battery\":" + String(battery, 2) + ",";
+  json += "\"fuzz\":" + String(fuzz_level) + ",";
+  json += "\"interval\":" + String(send_interval) + ",";
+  json += "\"phase\":\"" + phase + "\"";
+  json += "}";
+
+  return json;
+}
+
+void sendData() {
+  if (WiFi.status() == WL_CONNECTED) {
+    HTTPClient http;
+    http.begin(serverURL);
+    http.addHeader("Content-Type", "application/json");
+
+    String payload = generateJSON();
+
+    // ---- AUTHENTICATION: sign the payload with the shared secret ----
+    // fresh nonce (unique per message -> the server rejects replays)
+    String nonce = String(millis(), HEX) + String(random(0, 0x7FFFFFFF), HEX);
+    String signature = hmacSha256(AUTH_SECRET, nonce + "." + payload);
+    http.addHeader("X-Auth-Nonce", nonce);
+    http.addHeader("X-Auth-Signature", signature);
+
+    Serial.println("\n[SENDING - signed]");
+    Serial.println(payload);
+
+    http.POST(payload);
+    http.end();
+  }
+}
+
+void setup() {
+  Serial.begin(921600);
+
+  WiFi.begin(ssid, password);
+  while (WiFi.status() != WL_CONNECTED) {
+    delay(500);
+  }
+
+  Serial.println("Connected!");
+  Serial.println(WiFi.localIP());
+
+  randomSeed(millis());
+
+  server.on("/command", handleCommand);
+  server.begin();
+}
+
+void loop() {
+  server.handleClient();
+
+  sendData();
+
+  int jitter = random(-100, 100);
+  delay(max(300, send_interval + jitter));  // 🔥 SAFE DELAY
+}

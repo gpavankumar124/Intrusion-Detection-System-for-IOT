@@ -1,0 +1,11 @@
+# Core runtime (IDS server, models, evaluation)
+numpy>=1.24
+scikit-learn>=1.2      # IsolationForest, OneClassSVM, metrics, StandardScaler
+flask>=2.2             # ids_dl.py / gateways
+joblib>=1.2            # loads ids_model.pkl / scaler.pkl
+pandas>=1.5            # eval/datasets.py CSV / public-dataset loading
+
+# Optional: enables a native GRU baseline in eval/baselines.py.
+# The evaluation ALSO ships a self-contained NumPy GRU autoencoder, so torch is
+# NOT required to run E1.
+# torch>=2.0

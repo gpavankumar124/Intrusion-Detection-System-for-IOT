@@ -1,0 +1,14 @@
+\begin{table}[t]\centering
+\caption{E1: detection latency (messages, median [IQR]) @1\% FP. SELF-TEST.}
+\label{tab:e1latency}
+\begin{tabular}{lccc}
+\toprule
+Model & drift=0.1 & drift=0.2 & drift=0.4 \\
+\midrule
+SENTINEL & 122 [91, 138] & 47 [42, 61] & 30 [22, 38] \\
+IsolationForest & 212 [194, 284] & 141 [33, 197] & 16 [10, 48] \\
+OneClassSVM & 79 [47, 89] & 40 [34, 42] & 16 [8, 24] \\
+GRU-AE & 34 [28, 37] & 19 [17, 21] & 11 [11, 12] \\
+\bottomrule
+\end{tabular}
+\end{table}

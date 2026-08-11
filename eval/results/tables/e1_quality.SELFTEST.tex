@@ -1,0 +1,14 @@
+\begin{table}[t]\centering
+\caption{E1: detection quality (95\% bootstrap CI). SELF-TEST---not valid results.}
+\label{tab:e1quality}
+\begin{tabular}{lccc}
+\toprule
+Model & ROC-AUC & F1 @1\% FP & Benign FP @1\% \\
+\midrule
+SENTINEL & 0.914 [0.873, 0.948] & 0.808 & 0.006 [0.006, 0.007] \\
+IsolationForest & 0.875 [0.836, 0.908] & 0.259 & 0.010 [0.010, 0.011] \\
+OneClassSVM & 0.926 [0.886, 0.959] & 0.859 & 0.013 [0.013, 0.013] \\
+GRU-AE & 0.968 [0.954, 0.980] & 0.947 & 0.003 [0.002, 0.003] \\
+\bottomrule
+\end{tabular}
+\end{table}

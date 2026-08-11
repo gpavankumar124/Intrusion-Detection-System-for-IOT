@@ -1,0 +1,475 @@
+% Conference-style paper. Primary class: IEEEtran (conference).
+% If IEEEtran is unavailable, replace the next line with:
+%   \documentclass[10pt,twocolumn]{article}\usepackage[margin=0.75in]{geometry}
+\documentclass[conference]{IEEEtran}
+
+\usepackage{cite}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{url}
+\usepackage{xcolor}
+
+% --- authoring aids required by the brief ---
+% [PLACEHOLDER] = data does not exist yet; needs an experiment.
+\newcommand{\PH}[1]{{\color{red}\textbf{[PLACEHOLDER: needs experiment --- #1]}}}
+% [CITE] = real citation needed; bibliography intentionally not fabricated.
+\newcommand{\CT}[1]{{\color{blue}[CITE: #1]}}
+% (inferred) = claim inferred, not read directly from a repo file.
+\newcommand{\INF}{{\color{teal}\textsuperscript{(inferred)}}}
+
+\begin{document}
+
+\title{SENTINEL: Temporal Deep-Learning Detection and\\
+Cryptographic Identity Defense for Stealth\\
+Data-Integrity Attacks on IoT Sensors}
+
+\author{
+\IEEEauthorblockN{Team Gajji}
+\IEEEauthorblockA{Department of Computer Science and Engineering\\
+PDPM Indian Institute of Information Technology, Design and Manufacturing, Jabalpur\\
+Course project PR201 (2025--2026)\\
+\textit{Author list and affiliations as recorded in the project; \INF{} full names/emails to be finalized.}}
+}
+
+\maketitle
+
+\begin{abstract}
+Internet-of-Things (IoT) sensors are increasingly trusted to drive automated
+decisions, yet the intrusion-detection systems (IDS) that guard them typically
+score one message at a time. This makes them structurally blind to a
+\emph{stealth data-integrity attack}: an adversary that nudges a reading a
+fraction each message while keeping every individual value inside the sensor's
+normal range. We present SENTINEL, a temporal IDS that judges a sliding
+\emph{window} of readings rather than single values. SENTINEL engineers
+trend features (net change, signed drift, monotonicity, spread) that are near
+zero for a calm device but grow under a drag, scores each window with a small
+autoencoder implemented in pure NumPy and trained only on normal behaviour, and
+accumulates the per-window anomaly into a CUSUM-style ``evidence'' signal so that
+only a \emph{sustained} attack raises the alarm. On a firmware-faithful stream,
+SENTINEL flags 74.5\% of stealth-phase messages while a per-message Isolation
+Forest baseline flags 0.0\%, and neither raises a false alarm on a purely benign
+stream (0.00\%); detection occurs a median of 14 messages into the drift, while
+readings are still in range. We further show that value-based detection --- old
+\emph{or} new --- cannot address device \emph{spoofing}, and add a defense-in-depth
+gateway that verifies \emph{who} is sending: source-IP fingerprinting and,
+more strongly, per-message HMAC authentication with nonce-based replay protection.
+The system is a dependency-light ($\approx$1{,}900 LoC) reference implementation
+that runs on commodity hardware and a real ESP-32. We are explicit about a
+generator-circularity threat to the evaluation and propose experiments to make the
+central claim defensible.
+\end{abstract}
+
+\begin{IEEEkeywords}
+IoT security, intrusion detection, anomaly detection, autoencoder, change
+detection, device authentication, adversarial robustness.
+\end{IEEEkeywords}
+
+\section{Introduction}
+
+IoT deployments in industrial, medical, and infrastructure settings act on the
+numbers their sensors report. An attacker who can subtly corrupt those numbers can
+mislead the consuming system without ever tripping an obvious alarm. The most
+dangerous version is the \emph{stealth} attack: rather than injecting an obviously
+wrong value, the adversary drags a reading slowly, keeping each message inside the
+sensor's usual range. In this project the attack is realized on real hardware ---
+the ESP-32 firmware increases a value by \texttt{drift = 0.1 + fuzz\_level*0.1} per
+message and then clamps it back into the normal band with \texttt{constrain(\ldots)}
+(\texttt{esp32code.txt}, stealth phase).
+
+\textbf{The gap.} Conventional anomaly-based IDS for IoT score a single feature
+vector at a time. The legacy detector in this repository (\texttt{ids\_ml.py}) is
+exactly such a model: an Isolation Forest over one message's seven fields. It has
+no memory of previous messages, so a slow in-range drift passes every check. Our
+own measurement confirms it flags \emph{0.0\%} of stealth-phase messages
+(\S\ref{sec:eval}). The information that betrays the attack --- the \emph{trend}
+across messages --- is discarded by construction.
+
+\textbf{Approach.} SENTINEL reframes detection from ``is this value wrong?'' to
+``is this behaviour drifting?''. It keeps a short window of recent messages, turns
+it into trend features, scores it with a normal-only autoencoder, and integrates
+the evidence over time. A second, orthogonal problem surfaces once the first is
+solved: because the telemetry endpoint has no authentication, an attacker can
+\emph{spoof} the device and inject normal-looking data that no value-based detector
+can flag. We therefore add an identity layer.
+
+\textbf{Contributions.}
+\begin{enumerate}
+  \item A \textbf{trend-feature representation} for in-range stealth drift that is
+  $\approx 0$ for a mean-reverting device and grows under a drag
+  (\texttt{ids\_common.py}, \texttt{window\_features}); 20 features from 5 statistics
+  over 4 drift channels.
+  \item A \textbf{temporal detector} combining a pure-NumPy autoencoder trained only
+  on normal windows with an asymmetric CUSUM \emph{evidence} accumulator, which
+  detects a stealth attack that the per-message baseline misses (74.5\% vs.\ 0.0\%)
+  at \emph{0.00\%} benign false alarms.
+  \item A \textbf{closed-loop adaptive adversary} that retunes the real device and
+  reads the detector's verdict, used to stress-test robustness across drift speeds.
+  \item An \textbf{identity/authentication gateway} (source-IP trust-on-first-use;
+  HMAC-SHA256 message signing with nonce replay protection) that stops spoofing and
+  replay --- attacks that value-based detection, old or new, cannot address.
+  \item A \textbf{dependency-light, open reference implementation}
+  ($\approx$1{,}900 LoC; no TensorFlow/PyTorch) that runs on a laptop and a real
+  ESP-32.
+\end{enumerate}
+
+\section{Related Work}
+
+\textbf{Anomaly-based IoT IDS with classical models.} Unsupervised detectors such
+as Isolation Forest and One-Class SVM are widely used for IoT traffic
+\CT{isolation forest}, \CT{one-class SVM}, and the direct predecessor of this work
+evaluates IF/OCSVM (and a score fusion) on the TON\_IoT dataset with a label-flip
+poisoning study~\cite{zahoor2025}. These operate \emph{per sample}. We differ by
+modelling a \emph{window} of samples, targeting an attack (slow in-range drift)
+that per-sample detectors cannot see.
+
+\textbf{Deep and temporal anomaly detection.} Autoencoders are a standard tool for
+reconstruction-based anomaly detection \CT{autoencoder anomaly detection}, and
+recurrent models (LSTM/GRU) capture longer temporal structure
+\CT{LSTM anomaly detection time series}. We use a deliberately tiny autoencoder
+implemented in pure NumPy over engineered trend features rather than a heavyweight
+sequence model, trading capacity for transparency and edge-friendliness; we do not
+yet compare against an LSTM baseline (\S\ref{sec:eval}).
+
+\textbf{Change and drift detection.} Cumulative-sum (CUSUM) and related sequential
+change-point methods detect small persistent shifts \CT{CUSUM change detection}.
+Our evidence accumulator is CUSUM-style but asymmetric (fast rise, slow leak) and
+is driven by a learned per-window anomaly score rather than a raw residual.
+
+\textbf{Adversarial machine learning.} Evasion and poisoning attacks against
+learned detectors are well studied \CT{adversarial examples},
+\CT{data poisoning attacks}. Our adversary performs surrogate-guided search over
+device settings; it is weaker than a gradient-based evasion of the autoencoder and
+we treat this as a limitation, not a robustness proof.
+
+\textbf{Device authentication, spoofing, and replay.} Message authentication codes
+(HMAC) and nonce/timestamp freshness are classical defenses against spoofing and
+replay \CT{HMAC message authentication}, \CT{replay attack prevention}. We apply
+them at the IoT ingest boundary as a gateway in front of an existing detector, and
+show why they are \emph{necessary} in addition to anomaly detection: a spoofed
+message with normal values is undetectable to any value-based model.
+
+\section{System Design}
+
+\subsection{Architecture and data flow}
+Three roles communicate over HTTP/JSON on a LAN (Fig.~\ref{fig:arch}, described in
+text as no figure asset is committed\INF): a \textbf{device} (ESP-32 firmware) that
+emits sensor JSON $\sim$1/s and can be retuned via \texttt{GET /command}; the
+\textbf{detector} (\texttt{ids\_dl.py}) that receives \texttt{POST /}, scores each
+message, and serves a live dashboard; and an \textbf{adaptive adversary}
+(\texttt{ai\_controller\_ml.py}) that commands the device and reads the detector's
+\texttt{/feedback}. The spoofing defenses run the detector unchanged on an internal
+port and place a \textbf{gateway} on the ingest port that forwards genuine traffic
+and blocks spoofed traffic (\texttt{run\_ids\_8090.py}, \texttt{ids\_gateway.py},
+\texttt{ids\_auth\_gateway.py}).
+
+\begin{figure}[t]
+\centering
+\fbox{\parbox{0.92\columnwidth}{\footnotesize\ttfamily
+ESP-32 --POST /--> [gateway :8080] --forward--> [ids\_dl :8090] --> dashboard\\
+\phantom{ESP-32 --POST /--> }\ \ \ (verify identity)\ \ blocked if spoofed\\
+adaptive adversary --GET /command--> ESP-32 ;\ \ --GET /state--> IDS
+}}
+\caption{End-to-end topology (ASCII; \INF{} no committed figure asset).}
+\label{fig:arch}
+\end{figure}
+
+\subsection{Trend features}
+For each of four drift-prone channels (temperature, humidity, sound, battery), a
+window of $W{=}10$ readings yields five statistics: net change, signed mean step,
+monotonicity, mean absolute step, and spread (standard deviation), for
+$D{=}4\times5{=}20$ features. The reported send \texttt{interval} is deliberately
+excluded as non-informative noise (\texttt{ids\_common.py}).
+
+\begin{algorithm}[t]
+\caption{\textsc{WindowFeatures} (\texttt{ids\_common.py})}
+\label{alg:feat}
+\begin{algorithmic}[1]
+\Require window $w$ of $W$ readings; drift channels $\mathcal{C}$
+\State $f \gets [\,]$
+\For{each channel $c \in \mathcal{C}$}
+  \State $s \gets [\,w_i[c]\ \text{for}\ i \in 1..W\,]$;\ \ $d \gets \textsc{diff}(s)$
+  \State $\text{net} \gets s_W - s_1$;\ \ $\text{drift} \gets \text{mean}(d)$
+  \State $\text{mono} \gets |\,\text{mean}(\text{sign}(d))\,|$
+  \State $\text{mad} \gets \text{mean}(|d|)$;\ \ $\text{spread} \gets \text{std}(s)$
+  \State append $[\text{net},\text{drift},\text{mono},\text{mad},\text{spread}]$ to $f$
+\EndFor
+\State \Return $f$ \Comment{$\approx 0$ for a calm device; grows under a drag}
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{Temporal autoencoder and evidence}
+The autoencoder is $20\rightarrow16\rightarrow6\rightarrow16\rightarrow20$ with
+tanh activations, trained with hand-written back-propagation and Adam on normal
+windows only; the single-window anomaly threshold is the 99th percentile of normal
+reconstruction error ($\theta = 0.9566$ in the committed model
+\texttt{dl\_ids\_model.npz}). At serving time the reconstruction error is mapped to
+an anomaly score in $[0,1]$ and integrated into an asymmetric evidence signal that
+rises quickly under anomaly and leaks when calm (Alg.~\ref{alg:detect}; constants
+from \texttt{ids\_dl.py}: gain $7$, bias $0.40$, leak $0.90$, alarm $50$).
+
+\begin{algorithm}[t]
+\caption{\textsc{Detect} (per message; \texttt{ids\_dl.py})}
+\label{alg:detect}
+\begin{algorithmic}[1]
+\State push reading into buffer $B$ (capacity $W$); global evidence $E$
+\If{$|B| = W$}
+  \State $e \gets \textsc{ReconError}(\textsc{WindowFeatures}(B))$
+  \State $a \gets \sigma\!\left((e-\theta)/(0.5\theta)\right)$ \Comment{anomaly in $[0,1]$}
+\Else
+  \State $a \gets 0$
+\EndIf
+\State $\delta \gets \text{GAIN}\cdot(a - \text{BIAS})$
+\If{$\delta \ge 0$} $E \gets \min(100,\, E+\delta)$ \Comment{rise fast}
+\Else\ $E \gets \max(0,\, E\cdot\text{LEAK} + \delta)$ \Comment{leak when calm}
+\EndIf
+\State \Return $\mathbb{1}[E \ge \text{ALARM}]$
+\end{algorithmic}
+\end{algorithm}
+
+\textbf{Rationale.} Training on normal only avoids depending on labeled attacks and
+generalizes to unseen attacks. Trend features expose the drift a per-sample view
+discards. The asymmetric evidence gives a stable alarm (a single odd window fades)
+that is also quick to clear after an attack ends.
+
+\subsection{Identity gateway (spoofing defense)}
+A spoofed message can carry perfectly normal values, so no value-based model can
+flag it; detection must verify origin. Two mechanisms are implemented. (i)
+\emph{Source-IP trust-on-first-use}: the first IP seen for a device id is trusted;
+a later message for that id from a different IP is blocked
+(\texttt{ids\_gateway.py}). (ii) \emph{Cryptographic authentication}: each message
+carries \texttt{X-Auth-Nonce} and \texttt{X-Auth-Signature} where
+$\text{sig}=\mathrm{HMAC\text{-}SHA256}(\text{secret},\ \text{nonce}\,\|\,\text{body})$
+(\texttt{device\_auth.py}); the gateway verifies the signature and rejects reused
+nonces (Alg.~\ref{alg:auth}, \texttt{ids\_auth\_gateway.py}). The device side
+computes the same HMAC on the ESP-32 via mbedTLS (\texttt{esp32code\_auth.txt}).
+
+\begin{algorithm}[t]
+\caption{\textsc{AuthVerify} (\texttt{ids\_auth\_gateway.py})}
+\label{alg:auth}
+\begin{algorithmic}[1]
+\Require body $b$, headers nonce $n$, signature $s$; secret $k$; seen-set $N$
+\If{$n=\varnothing \lor s=\varnothing$} \Return \textsc{Block}(unauthenticated) \EndIf
+\If{$s \neq \mathrm{HMAC}(k,\ n\,\|\,b)$} \Return \textsc{Block}(bad-signature) \EndIf
+\If{$n \in N$} \Return \textsc{Block}(replay) \EndIf
+\State $N \gets N \cup \{n\}$;\ \ forward $b$ to IDS
+\State \Return \textsc{Accept}
+\end{algorithmic}
+\end{algorithm}
+
+\section{Implementation}
+
+\textbf{Stack.} Python 3 with Flask (serving), NumPy (model and features), and
+joblib/\,scikit-learn\INF{} for the pickled Isolation Forest baseline; standard
+library \texttt{hmac}, \texttt{hashlib}, \texttt{secrets}, and \texttt{urllib} for
+clients and authentication. The device firmware is Arduino/C++ for the ESP-32 and
+uses \texttt{mbedtls/md.h} for HMAC. There is no deep-learning framework
+dependency: the autoencoder (forward pass, back-propagation, Adam) is written by
+hand in NumPy (\texttt{ids\_common.py}).
+
+\textbf{Engineering challenges.}
+(1) \emph{Framework-free training} keeps the runtime tiny and fully inspectable but
+required implementing Adam and the tanh MLP gradients manually.
+(2) \emph{Cross-language signature parity}: the ESP-32 (mbedTLS) and the Python
+gateway must produce identical HMACs; we sign over the canonical string
+$\text{nonce}\,\|\,\text{``.''}\,\|\,\text{raw body}$ and compare the received raw
+bytes to avoid JSON re-serialization mismatch.
+(3) \emph{Non-invasive defense insertion}: the gateway runs the existing detector
+unchanged by importing its Flask \texttt{app} and binding a second port
+(\texttt{run\_ids\_8090.py}), then reverse-proxies dashboard/state requests so the
+UI keeps working while spoofed \texttt{POST}s are dropped.
+(4) \emph{Evidence tuning}: the asymmetric gain/leak constants
+(\texttt{ids\_dl.py}) trade detection latency against false alarms.
+
+\textbf{Scale.} $\approx$1{,}915 lines across 13 source files; a single trained
+model file (\texttt{dl\_ids\_model.npz}); $\approx$14{,}067 rows of live telemetry
+logged to \texttt{data\_dl.csv} during operation (mixed run contexts; not a labeled
+test set). The detector is designed for a single logical device
+(\texttt{ids\_dl.py}); multi-device operation is future work.
+
+\section{Evaluation}
+\label{sec:eval}
+
+We ask:
+\textbf{RQ1} Does temporal detection catch stealth drift that a per-message
+baseline misses, without false alarms on benign traffic?
+\textbf{RQ2} Is detection robust as the adversary slows the drift?
+\textbf{RQ3} How quickly is a stealth attack detected?
+\textbf{RQ4} Does the identity gateway stop spoofing/replay that value-based
+detection cannot?
+
+\textbf{Setup.} We run two evaluations. \emph{(i) Preliminary (simulator):} we load
+the committed models unchanged and replay the exact serving pipeline
+(Alg.~\ref{alg:detect}) over the firmware-faithful simulator
+(\texttt{ids\_common.simulate\_stream}); these results (\S\ref{sec:prelim}) are
+reproducible but subject to a generator-circularity threat (\S\ref{sec:disc}).
+\emph{(ii) E1 (circularity-free):} a committed harness (\texttt{eval/}) that trains
+each model \emph{only} on benign data from a source other than the simulator (real
+ESP-32 logs or a public IoT dataset) and evaluates on a \emph{disjoint} test stream
+with an injected, labelled stealth drift (\S\ref{sec:e1}). \textbf{Baselines:}
+Isolation Forest (\texttt{ids\_model.pkl}) plus, added in E1, One-Class SVM and a
+GRU autoencoder (\texttt{eval/baselines.py}); all models are compared at the same
+benign false-positive budget.
+
+\textbf{Metrics.} The preliminary study reports per-phase flag rate and benign
+false-alarm rate. E1 reports \emph{standard} metrics computed by
+\texttt{eval/metrics.py}: ROC-AUC; precision/recall/F1 at thresholds calibrated to a
+fixed benign FP (1\% and 0.1\%); realised benign FP on benign-only streams; and
+detection latency (messages to first sustained alarm) as median\,+\,IQR --- all with
+95\% bootstrap confidence intervals over $\ge$5 seeds $\times\ \ge$30 attack onsets.
+
+\subsection{E1: circularity-free evaluation}
+\label{sec:e1}
+E1 removes the circularity threat by construction: every model is trained \emph{only}
+on benign data disjoint from the test stream (\texttt{eval/datasets.py} asserts the
+temporal split is non-overlapping and fails loudly otherwise), using a benign source
+other than \texttt{simulate\_stream}. A labelled stealth drift is injected into
+held-out benign traces at $\ge$30 onsets, and all models are thresholded identically
+on a disjoint benign-calibration split. The harness is deterministic and
+re-runnable:
+\begin{center}\small\texttt{python eval/run\_e1.py --source esp32}\end{center}
+Correctness is checked at startup---the pure-NumPy GRU autoencoder passes a numerical
+gradient check (max relative error $<10^{-3}$). Real E1 results require a real benign
+dataset placed under \texttt{eval/data/}; when present, \texttt{run\_e1.py} writes
+the tables included below.
+
+\IfFileExists{../eval/results/tables/e1_quality.tex}
+  {\input{../eval/results/tables/e1_quality.tex}}
+  {\begin{center}\PH{run \texttt{eval/run\_e1.py --source esp32} on a real benign dataset to populate E1 detection-quality (ROC-AUC / F1@FP / benign-FP)}\end{center}}
+\IfFileExists{../eval/results/tables/e1_latency.tex}
+  {\input{../eval/results/tables/e1_latency.tex}}
+  {\begin{center}\PH{run \texttt{eval/run\_e1.py} on a real benign dataset to populate E1 detection-latency (median [IQR] by drift rate)}\end{center}}
+
+The self-test on synthetic AR(1) benign data (\texttt{--selftest}) exercises the full
+pipeline but is \emph{not} a valid scientific result and is excluded here.
+
+\subsection{Preliminary (simulator): stealth vs.\ false alarms}
+\label{sec:prelim}
+\emph{The next three subsections are the preliminary simulator study, subject to the
+circularity threat (\S\ref{sec:disc}); E1 (\S\ref{sec:e1}) supersedes them once run
+on real benign data.}
+Table~\ref{tab:phase} shows SENTINEL flags 74.5\% of stealth-phase messages against
+0.0\% for the baseline, and both catch the overt aggressive phase; on a purely
+benign stream ($n{=}6000$) both raise \emph{0.00\%} false alarms.
+
+\begin{table}[t]
+\caption{Detection by phase (flag rate, \%). SENTINEL vs.\ Isolation Forest.}
+\label{tab:phase}
+\centering
+\begin{tabular}{lrr}
+\toprule
+Phase & SENTINEL & Isolation Forest \\
+\midrule
+Benign (pure normal, $n{=}6000$) & 0.00 & 0.00 \\
+Stealth attack & \textbf{74.5} & 0.0 \\
+Aggressive attack & 100.0 & 96.9 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\emph{Caveat.} Within a continuously cycling attack stream, SENTINEL's
+\emph{normal-phase} flag rate is 94.0\% --- an evidence-carryover artifact (the
+accumulator has not decayed below the alarm during the short gap between
+back-to-back attacks), \emph{not} a benign false alarm. The honest benign FP is the
+0.00\% in Table~\ref{tab:phase}. A realistic streaming FP rate on long benign
+traces is \PH{streaming benign FP with interleaved rare events}.
+
+\subsection{RQ2: robustness to drift speed}
+The adversary can slow the drift (lower \texttt{fuzz}) to hide. Table~\ref{tab:fuzz}
+shows the baseline only reacts at the fastest setting (fuzz$=3$, 45.9\%), whereas
+SENTINEL stays $\approx$74--75\% at every setting: slowing down to evade the
+baseline does not help against the temporal model. A gradient-based evasion of the
+autoencoder itself is \PH{adaptive white-box evasion of the autoencoder}.
+
+\begin{table}[t]
+\caption{Stealth-phase flag rate (\%) across drift speed (\texttt{fuzz}).}
+\label{tab:fuzz}
+\centering
+\begin{tabular}{lrrr}
+\toprule
+ & fuzz$=1$ & fuzz$=2$ & fuzz$=3$ \\
+\midrule
+SENTINEL & 74.5 & 74.1 & 75.0 \\
+Isolation Forest & 0.0 & 0.0 & 45.9 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{RQ3: detection latency}
+From a fully calm baseline, evidence crosses the alarm \textbf{14 messages} into the
+stealth ramp (stealth starts at message 9, alarm at message 23), while the reading
+is still inside the normal band. E1 (\S\ref{sec:e1}) reports the full latency
+distribution (median\,+\,IQR) over $\ge$30 onsets $\times\ \ge$5 seeds and across
+drift rates; see its latency table (pending a real benign dataset).
+
+\subsection{RQ4: spoofing and replay defense}
+The identity gateway's guarantees are largely \emph{by construction}: HMAC
+verification rejects any message lacking the secret, and the nonce set rejects
+replays (Alg.~\ref{alg:auth}). In a focused end-to-end run, signed messages were
+forwarded while unsigned, wrong-signature, and replayed messages were blocked;
+source-IP trust-on-first-use blocked a second source claiming an enrolled device
+id. A quantitative false-accept/false-reject study at scale, and an adversary that
+attempts key extraction or MITM, are \PH{gateway FAR/FRR and key-compromise study}.
+
+\subsection{Systems measurements}
+Per-message detection is $O(1)$ evidence plus one small matrix multiply; end-to-end
+latency, server throughput, and ESP-32 CPU/memory/energy for HMAC signing are
+\PH{latency/throughput/energy measurements on server and ESP-32}.
+
+\section{Discussion}
+\label{sec:disc}
+
+\textbf{Limitations.}
+(1) \emph{Generator circularity} --- the strongest threat to the \emph{preliminary}
+numbers: they come from the same firmware-faithful simulator the model family was
+trained and thresholded on. The E1 harness (\S\ref{sec:e1}) is built to remove this
+threat by training on an independent benign source and testing on a disjoint stream;
+running it on a real dataset is required to report circularity-free numbers.
+(2) \emph{Baselines} --- the preliminary study uses only Isolation Forest; E1 adds
+One-Class SVM and a GRU autoencoder (\texttt{eval/baselines.py}), pending a real
+benign dataset for results.
+(3) \emph{Weak adversary} --- surrogate-guided random search, not white-box evasion
+of the autoencoder.
+(4) \emph{Static threshold} and \emph{single logical device}; no per-device
+adaptation or multi-stream scaling.
+(5) \emph{Gateway assumptions} --- the shared secret is embedded in firmware
+(extraction risk) and freshness relies on nonce-uniqueness, not synchronized time.
+
+\textbf{Threats to validity.}
+\emph{Internal:} evidence carryover inflates naive FP measurement (\S RQ1), so FP
+must be measured on genuinely benign streams.
+\emph{External:} no real-hardware or public-dataset evaluation; results may not
+transfer to real sensor noise.
+\emph{Construct:} per-phase flag rate is not a standard detection metric; ROC/AUC
+and calibrated FP/TP are needed for comparison with prior work.
+
+\section{Conclusion and Future Work}
+SENTINEL detects stealth in-range drift that a per-message Isolation Forest misses
+(74.5\% vs.\ 0.0\%) at zero benign false alarms and within $\sim$14 messages, and
+pairs this with an identity gateway that stops spoofing and replay --- attacks no
+value-based detector can address. The implementation is small, framework-free, and
+runs on real hardware. Future work: (i) evaluate on real ESP-32 traces and a public
+IoT dataset to remove generator circularity; (ii) add OCSVM and LSTM/GRU baselines
+with ROC-AUC and calibrated FP; (iii) a white-box adaptive adversary against the
+autoencoder; (iv) adaptive per-device thresholds and multi-device scaling; (v)
+hardening the authentication (rotating/provisioned keys, timestamp freshness) and a
+poisoning-robust training pipeline.
+
+\section*{Reproducibility}
+All quantitative results are produced by a read-only replay of the committed models
+and pipeline over the committed simulator; the method and exact commands are in
+\texttt{PROJECT\_DOSSIER.md} \S5. Source is $\approx$1{,}915 LoC with no deep-learning
+framework dependency.
+
+\begin{thebibliography}{1}
+\bibitem{zahoor2025}
+A.~Zahoor, W.~Abbasi, M.~Z.~Babar, and A.~Aljohani,
+``Robust IoT security using isolation forest and one class SVM algorithms,''
+\emph{Scientific Reports}, vol.~15, art.~36586, 2025.
+% Additional references intentionally left as [CITE: ...] markers in the text;
+% bibliography entries are NOT fabricated per the project's hard rules.
+\end{thebibliography}
+
+\end{document}

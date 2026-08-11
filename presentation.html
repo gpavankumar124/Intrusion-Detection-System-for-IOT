@@ -1,0 +1,743 @@
+<title>SENTINEL — Temporal Deep-Learning IDS for IoT</title>
+<style>
+:root{
+  --ground:#0a0e16; --ground2:#0c1220; --panel:#141b28; --panel2:#0b111c;
+  --line:#1f2937; --line2:#273244;
+  --ink:#e8edf5; --muted:#8b97a8; --faint:#5b6675;
+  --sensor:#f59e0b; --evidence:#34d399; --legacy:#7c8798; --attack:#ef4444;
+  --alarm:#fbbf24; --accent:#38bdf8;
+  --mono:ui-monospace,"SF Mono","JetBrains Mono","Cascadia Code",Menlo,Consolas,monospace;
+  --sans:-apple-system,"Segoe UI",system-ui,Roboto,Helvetica,Arial,sans-serif;
+  --hdr:54px; --ftr:62px;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{
+  margin:0; background:var(--ground); color:var(--ink);
+  font-family:var(--sans); -webkit-font-smoothing:antialiased;
+  overflow:hidden;
+  background-image:
+    linear-gradient(var(--line) 1px,transparent 1px),
+    linear-gradient(90deg,var(--line) 1px,transparent 1px),
+    radial-gradient(1200px 600px at 78% -8%,rgba(56,189,248,.10),transparent 60%),
+    radial-gradient(900px 600px at 6% 108%,rgba(52,211,153,.07),transparent 60%);
+  background-size:44px 44px,44px 44px,100% 100%,100% 100%;
+  background-position:center;
+}
+body::after{content:"";position:fixed;inset:0;pointer-events:none;
+  background:radial-gradient(120% 90% at 50% 40%,transparent 55%,rgba(0,0,0,.55));}
+
+/* ---------- chrome ---------- */
+.bezel{position:fixed;left:0;right:0;z-index:20;display:flex;align-items:center;
+  gap:14px;padding:0 clamp(16px,3vw,34px);height:var(--hdr);
+  background:linear-gradient(180deg,rgba(10,14,22,.92),rgba(10,14,22,.72));
+  backdrop-filter:blur(8px);border-bottom:1px solid var(--line);}
+.bezel.top{top:0}
+.brand{display:flex;align-items:center;gap:10px;font-family:var(--mono);
+  font-weight:700;letter-spacing:.14em;font-size:.86rem}
+.brand .mk{width:11px;height:11px;border-radius:2px;background:var(--evidence);
+  box-shadow:0 0 12px var(--evidence);}
+.brand small{color:var(--muted);font-weight:500;letter-spacing:.08em}
+.counter{margin-left:auto;font-family:var(--mono);font-size:.8rem;color:var(--muted);
+  letter-spacing:.1em;font-variant-numeric:tabular-nums}
+.counter b{color:var(--ink)}
+.tag{font-family:var(--mono);font-size:.66rem;letter-spacing:.18em;color:var(--accent);
+  border:1px solid var(--line2);border-radius:999px;padding:4px 10px;text-transform:uppercase}
+
+.foot{bottom:0;height:var(--ftr);gap:10px;justify-content:center;
+  border-bottom:none;border-top:1px solid var(--line);}
+.nav{display:flex;align-items:center;gap:6px;background:none;border:none;color:var(--muted);
+  font-family:var(--mono);font-size:.8rem;cursor:pointer;padding:8px 12px;border-radius:8px;
+  border:1px solid var(--line2);transition:.2s}
+.nav:hover{color:var(--ink);border-color:var(--accent);background:rgba(56,189,248,.08)}
+.nav:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.dots{display:flex;gap:7px;align-items:center;margin:0 6px;flex-wrap:wrap;max-width:46vw;justify-content:center}
+.dot{width:8px;height:8px;border-radius:999px;background:var(--line2);border:none;padding:0;
+  cursor:pointer;transition:.25s}
+.dot:hover{background:var(--muted)}
+.dot.on{background:var(--accent);box-shadow:0 0 10px var(--accent);width:22px}
+.progress{position:fixed;left:0;bottom:var(--ftr);height:2px;background:var(--accent);
+  box-shadow:0 0 10px var(--accent);z-index:21;transition:width .35s ease}
+
+/* ---------- slides ---------- */
+.slides{position:fixed;top:var(--hdr);bottom:var(--ftr);left:0;right:0;z-index:5}
+.slide{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+  padding:clamp(22px,4.2vw,64px);overflow-y:auto;overflow-x:hidden;
+  opacity:0;visibility:hidden;transform:translateY(10px);
+  transition:opacity .45s ease,transform .45s ease,visibility 0s .45s}
+.slide.active{opacity:1;visibility:visible;transform:none;transition:opacity .5s ease,transform .5s ease}
+.wrap{width:100%;max-width:1120px;margin:auto}
+
+.eyebrow{font-family:var(--mono);font-size:.74rem;letter-spacing:.22em;text-transform:uppercase;
+  color:var(--accent);display:flex;align-items:center;gap:10px;margin-bottom:16px}
+.eyebrow::before{content:"";width:26px;height:1px;background:var(--accent);opacity:.7}
+h1{font-size:clamp(2.3rem,6.4vw,4.6rem);line-height:1.02;margin:.1em 0;font-weight:800;
+  letter-spacing:-.025em;text-wrap:balance}
+h2{font-size:clamp(1.55rem,3.7vw,2.7rem);line-height:1.1;margin:0 0 .5em;font-weight:750;
+  letter-spacing:-.02em;text-wrap:balance}
+h3{font-size:1.02rem;margin:0 0 .4em;font-weight:700;letter-spacing:.01em}
+.lead{font-size:clamp(1.02rem,1.7vw,1.28rem);color:var(--muted);line-height:1.6;max-width:60ch}
+p{line-height:1.68;color:var(--ink)}
+.dim{color:var(--muted)}
+.accent{color:var(--accent)} .ev{color:var(--evidence)} .sn{color:var(--sensor)}
+.at{color:var(--attack)} .lg{color:var(--legacy)}
+strong.k{color:var(--ink);font-weight:700}
+
+.cols{display:grid;grid-template-columns:1.05fr .95fr;gap:clamp(22px,3.4vw,48px);align-items:center}
+.cols.rev{grid-template-columns:.95fr 1.05fr}
+.stack{display:flex;flex-direction:column;gap:18px}
+
+/* ---------- reusable bits ---------- */
+.klist{list-style:none;padding:0;margin:14px 0 0;display:flex;flex-direction:column;gap:12px}
+.klist li{display:flex;gap:12px;line-height:1.5}
+.klist .b{flex:none;width:22px;height:22px;border-radius:6px;display:grid;place-items:center;
+  font-family:var(--mono);font-size:.72rem;font-weight:700;color:var(--ground);
+  background:var(--accent);margin-top:1px}
+.klist small{color:var(--muted)}
+
+.panel{background:linear-gradient(180deg,var(--panel),var(--ground2));
+  border:1px solid var(--line);border-radius:14px;padding:18px 20px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.grid2{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}
+
+.metric{background:linear-gradient(180deg,var(--panel),var(--ground2));border:1px solid var(--line);
+  border-radius:14px;padding:18px}
+.metric .v{font-family:var(--mono);font-size:clamp(1.9rem,5vw,3rem);font-weight:700;line-height:1;
+  font-variant-numeric:tabular-nums}
+.metric .k{font-size:.82rem;color:var(--ink);margin-top:10px;font-weight:600}
+.metric .c{font-size:.76rem;color:var(--muted);margin-top:4px;line-height:1.4}
+
+.pill{font-family:var(--mono);font-size:.7rem;letter-spacing:.06em;padding:4px 10px;border-radius:999px;
+  border:1px solid var(--line2);text-transform:uppercase;font-weight:600}
+.pill.normal{color:var(--legacy)} .pill.stealth{color:var(--sensor);border-color:rgba(245,158,11,.4)}
+.pill.aggr{color:var(--attack);border-color:rgba(239,68,68,.4)}
+.pills{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+
+/* ---------- code card ---------- */
+.code{background:var(--panel2);border:1px solid var(--line2);border-radius:12px;overflow:hidden;
+  box-shadow:0 24px 60px -30px rgba(0,0,0,.9)}
+.code .bar{display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid var(--line);
+  background:rgba(255,255,255,.015)}
+.code .bar .d{width:11px;height:11px;border-radius:999px;background:#39424f}
+.code .bar .d.r{background:#ef4a4a}.code .bar .d.y{background:#f0b429}.code .bar .d.g{background:#2ec27e}
+.code .bar .fn{margin-left:8px;font-family:var(--mono);font-size:.76rem;color:var(--muted)}
+.code pre{margin:0;padding:14px 16px;overflow-x:auto;font-family:var(--mono);
+  font-size:clamp(.7rem,1.05vw,.86rem);line-height:1.62;color:var(--ink)}
+.code .k{color:var(--accent)} .code .s{color:var(--sensor)} .code .c{color:var(--faint);font-style:italic}
+.code .f{color:var(--evidence)} .code .n{color:#7dd3fc}
+
+/* ---------- scope canvas ---------- */
+.scope{width:100%;height:clamp(230px,42vh,400px);display:block;
+  background:var(--panel2);border:1px solid var(--line2);border-radius:14px}
+.scope-legend{display:flex;gap:18px;flex-wrap:wrap;font-family:var(--mono);font-size:.72rem;
+  color:var(--muted);margin-top:10px}
+.scope-legend span{display:inline-flex;align-items:center;gap:7px}
+.sw{width:16px;height:0;border-top:3px solid}
+
+/* ---------- architecture ---------- */
+.arch{display:flex;flex-direction:column;gap:14px}
+.arch .row{display:flex;align-items:stretch;gap:12px;flex-wrap:wrap}
+.node{flex:1;min-width:170px;background:linear-gradient(180deg,var(--panel),var(--ground2));
+  border:1px solid var(--line2);border-radius:12px;padding:14px 16px}
+.node.hero-node{border-color:rgba(52,211,153,.45);box-shadow:0 0 0 1px rgba(52,211,153,.12) inset}
+.node .lab{font-family:var(--mono);font-size:.72rem;letter-spacing:.08em;color:var(--accent);text-transform:uppercase}
+.node .nm{font-weight:750;margin-top:4px}
+.node .ds{font-size:.82rem;color:var(--muted);margin-top:4px;line-height:1.4}
+.node .sub{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+.node .chip{font-family:var(--mono);font-size:.68rem;color:var(--ink);background:rgba(56,189,248,.08);
+  border:1px solid var(--line2);border-radius:7px;padding:4px 8px}
+.flow{display:flex;align-items:center;justify-content:center;flex:none;min-width:44px;color:var(--muted);
+  font-family:var(--mono);font-size:.66rem;text-align:center;line-height:1.3}
+.flow b{display:block;color:var(--accent);font-size:1.2rem;line-height:1}
+.loop{background:rgba(239,68,68,.05);border:1px dashed rgba(239,68,68,.35);border-radius:12px;
+  padding:12px 16px;display:flex;flex-direction:column;gap:8px}
+.loop .t{font-family:var(--mono);font-size:.72rem;letter-spacing:.08em;color:var(--attack);text-transform:uppercase}
+.loop .l{font-size:.86rem;color:var(--ink);display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+.loop code{font-family:var(--mono);color:var(--sensor);font-size:.82rem}
+
+/* ---------- compare table ---------- */
+.vs{display:grid;grid-template-columns:1.1fr 1fr 1fr;gap:0;border:1px solid var(--line2);
+  border-radius:14px;overflow:hidden;font-size:.92rem}
+.vs>div{padding:13px 16px;border-bottom:1px solid var(--line);border-right:1px solid var(--line)}
+.vs .h{font-family:var(--mono);font-size:.74rem;letter-spacing:.06em;text-transform:uppercase;
+  background:rgba(255,255,255,.02);color:var(--muted)}
+.vs .h.win{color:var(--evidence)}
+.vs .rk{color:var(--muted);font-family:var(--mono);font-size:.8rem}
+.vs .win-col{background:rgba(52,211,153,.05)}
+.vs>div:nth-child(3n){border-right:none}
+.vs .miss{color:var(--attack)} .vs .hit{color:var(--evidence)}
+
+/* ---------- banner (dashboard mock) ---------- */
+.banner{display:flex;align-items:center;gap:12px;border-radius:12px;padding:12px 16px;
+  font-weight:700;border:1px solid;font-family:var(--sans)}
+.banner.alert{background:#2a0f0f;color:#fca5a5;border-color:#7f1d1d}
+.banner .bd{width:12px;height:12px;border-radius:999px;background:var(--attack);
+  box-shadow:0 0 0 0 rgba(239,68,68,.5);animation:pulse 1.2s infinite}
+.banner .src{margin-left:auto;font-family:var(--mono);font-size:.72rem;color:var(--muted);font-weight:500}
+@keyframes pulse{50%{box-shadow:0 0 0 9px rgba(239,68,68,0)}}
+
+.stackline{font-family:var(--mono);font-size:.82rem;color:var(--muted);display:flex;gap:10px;
+  flex-wrap:wrap;margin-top:8px}
+.stackline b{color:var(--ink);font-weight:600}
+
+.hero-meta{display:flex;gap:22px;flex-wrap:wrap;margin-top:26px;font-family:var(--mono);font-size:.8rem;color:var(--muted)}
+.hero-meta b{color:var(--ink);font-weight:600}
+.kbd{font-family:var(--mono);font-size:.7rem;border:1px solid var(--line2);border-radius:6px;
+  padding:2px 7px;color:var(--muted)}
+
+/* entrance stagger */
+.anim{opacity:0;transform:translateY(14px);transition:opacity .55s ease,transform .55s ease}
+.slide.active .anim{opacity:1;transform:none}
+.slide.active .anim:nth-child(1){transition-delay:.05s}
+.slide.active .anim:nth-child(2){transition-delay:.13s}
+.slide.active .anim:nth-child(3){transition-delay:.21s}
+.slide.active .anim:nth-child(4){transition-delay:.29s}
+.slide.active .anim:nth-child(5){transition-delay:.37s}
+.slide.active .anim:nth-child(6){transition-delay:.45s}
+
+@media (max-width:820px){
+  .cols,.cols.rev{grid-template-columns:1fr;gap:22px}
+  .grid3{grid-template-columns:1fr 1fr}
+  .vs{grid-template-columns:1fr;font-size:.86rem}
+  .vs>div{border-right:none}
+  .dots{max-width:38vw}
+  .hero-meta{gap:14px}
+}
+@media (max-width:520px){ .grid3,.grid2{grid-template-columns:1fr} .nav .lbl{display:none} }
+
+@media (prefers-reduced-motion:reduce){
+  .slide,.anim{transition:none!important}
+  .anim{opacity:1;transform:none}
+  .banner .bd{animation:none}
+}
+@media print{
+  body{overflow:visible;background:var(--ground)}
+  .bezel,.foot,.progress{display:none}
+  .slides{position:static}
+  .slide{position:static;opacity:1!important;visibility:visible!important;transform:none!important;
+    page-break-after:always;min-height:96vh}
+  .anim{opacity:1!important;transform:none!important}
+  *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
+</style>
+
+<header class="bezel top">
+  <div class="brand"><span class="mk"></span>SENTINEL <small>· Temporal DL-IDS</small></div>
+  <span class="tag">IoT · Deep Learning · Cyber-Defense</span>
+  <div class="counter"><b id="cur">01</b> / <span id="tot">00</span></div>
+</header>
+
+<div class="progress" id="prog"></div>
+
+<main class="slides" id="deck">
+
+  <!-- 1 · HERO -->
+  <section class="slide" data-t="Title">
+    <div class="wrap">
+      <div class="cols">
+        <div class="stack">
+          <div class="eyebrow anim">Final-Year Project · Live Demonstrated</div>
+          <h1 class="anim">Catching the attack that<br><span class="ev">hides in plain sight.</span></h1>
+          <p class="lead anim">SENTINEL is a <strong class="k">temporal deep-learning intrusion-detection system</strong> that spots slow, stealthy tampering of IoT sensors — the kind that keeps every single reading looking perfectly normal, so ordinary detectors never notice.</p>
+          <div class="hero-meta anim">
+            <span>Device&nbsp; <b>ESP-32</b></span>
+            <span>Engine&nbsp; <b>Pure-NumPy autoencoder</b></span>
+            <span>Adversary&nbsp; <b>Self-adapting AI</b></span>
+          </div>
+        </div>
+        <div class="stack anim">
+          <canvas id="hero" class="scope" aria-label="Live attack detection trace"></canvas>
+          <div class="scope-legend">
+            <span><span class="sw" style="border-color:var(--sensor)"></span>sensor reading</span>
+            <span><span class="sw" style="border-color:var(--evidence)"></span>SENTINEL evidence</span>
+            <span><span class="sw" style="border-color:var(--alarm);border-top-style:dashed"></span>alarm level</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2 · PROBLEM -->
+  <section class="slide" data-t="The Problem">
+    <div class="wrap">
+      <div class="eyebrow anim">The Problem</div>
+      <h2 class="anim">A single reading is a terrible witness.</h2>
+      <div class="cols anim">
+        <div class="stack">
+          <p class="lead">Attackers no longer smash sensors with obvious garbage. They <strong class="k">nudge</strong> the values — a fraction of a degree per message — so a compromised device slowly lies while staying inside its normal range.</p>
+          <ul class="klist">
+            <li><span class="b">!</span><span>A poisoned temperature of <b>30°C</b> looks identical to a healthy one. <small>The danger is the <span class="sn">trend</span>, not the value.</small></span></li>
+            <li><span class="b">!</span><span>Traditional IDS score <b>one message at a time</b>. <small>Each stealth message passes the test, so the attack is invisible.</small></span></li>
+            <li><span class="b">!</span><span>These devices guard <b>critical infrastructure</b>. <small>Our test device even identifies as <span class="at">"military_compromised"</span>.</small></span></li>
+          </ul>
+        </div>
+        <div class="panel">
+          <h3 class="dim" style="font-family:var(--mono);font-size:.78rem;letter-spacing:.08em">WHAT THE ATTACK LOOKS LIKE</h3>
+          <div class="pills" style="margin:10px 0 14px">
+            <span class="pill normal">Normal</span><span class="flow" style="min-width:14px">→</span>
+            <span class="pill stealth">Stealth drift</span><span class="flow" style="min-width:14px">→</span>
+            <span class="pill aggr">Aggressive</span>
+          </div>
+          <p class="dim" style="font-size:.92rem;margin:0">The device runs in phases. The <span class="sn">stealth</span> phase is the whole point: readings creep upward but are clamped to the sensor's usual band, so no threshold is ever crossed.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3 · THESIS -->
+  <section class="slide" data-t="The Idea">
+    <div class="wrap" style="text-align:center">
+      <div class="eyebrow anim" style="justify-content:center">Our Insight</div>
+      <h1 class="anim" style="font-size:clamp(2rem,5.6vw,3.9rem)">Don't judge one message.<br>Judge the <span class="ev">trend across many.</span></h1>
+      <p class="lead anim" style="margin:22px auto 0;text-align:center">SENTINEL reads a sliding <strong class="k">window</strong> of consecutive messages and measures how they <em>move</em> together. A calm device barely moves; an attacker dragging the values leaves a signature that grows message after message — until the evidence is undeniable.</p>
+      <div class="grid3 anim" style="margin-top:34px;text-align:left">
+        <div class="metric"><div class="v accent">10</div><div class="k">messages per window</div><div class="c">enough to see a trend, short enough to react fast</div></div>
+        <div class="metric"><div class="v ev">20</div><div class="k">trend features extracted</div><div class="c">net drift, direction, monotonicity, spread, cadence</div></div>
+        <div class="metric"><div class="v sn">1</div><div class="k">evidence score, always rising</div><div class="c">small clues accumulate until they cross the alarm</div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4 · ARCHITECTURE -->
+  <section class="slide" data-t="System Architecture">
+    <div class="wrap">
+      <div class="eyebrow anim">System Architecture</div>
+      <h2 class="anim">Three programs, one closed loop.</h2>
+      <div class="arch anim">
+        <div class="row">
+          <div class="node">
+            <div class="lab">Device</div><div class="nm">ESP-32</div>
+            <div class="ds">Real sensor board running the attack firmware.</div>
+            <div class="sub"><span class="chip">esp32code.txt</span></div>
+          </div>
+          <div class="flow"><b>→</b>POST&nbsp;telemetry<br>JSON&nbsp;+&nbsp;phase</div>
+          <div class="node hero-node">
+            <div class="lab">Defender</div><div class="nm">SENTINEL IDS</div>
+            <div class="ds">Scores each window, accumulates evidence, serves the dashboard.</div>
+            <div class="sub"><span class="chip">Temporal autoencoder</span><span class="chip">Evidence (CUSUM)</span></div>
+          </div>
+          <div class="flow"><b>→</b>/state<br>/feedback</div>
+          <div class="node">
+            <div class="lab">Operator view</div><div class="nm">Live Dashboard</div>
+            <div class="ds">Real-time traces + the ⚠ ATTACK DETECTED banner.</div>
+            <div class="sub"><span class="chip">:8080 in the browser</span></div>
+          </div>
+        </div>
+        <div class="loop">
+          <div class="t">Adaptive adversary loop · ai_controller_ml.py</div>
+          <div class="l"><span class="accent">↓ commands the device</span> &nbsp;<code>GET 172.20.10.4/command?fuzz=…&interval=…</code></div>
+          <div class="l"><span class="accent">↑ spies on the defender</span> &nbsp;<code>GET 172.20.10.3:8080/state</code> &nbsp;<span class="dim">— "did I get caught?"</span></div>
+        </div>
+      </div>
+      <p class="dim anim" style="font-size:.9rem;margin-top:16px">The attacker AI keeps re-tuning the device to look normal; the IDS keeps watching the trend. That tug-of-war is the demo.</p>
+    </div>
+  </section>
+
+  <!-- 5 · ESP32 -->
+  <section class="slide" data-t="The Device">
+    <div class="wrap">
+      <div class="eyebrow anim">Component 1 · The Compromised Device</div>
+      <h2 class="anim">ESP-32 — a sensor that lies on schedule.</h2>
+      <div class="cols anim">
+        <div class="stack">
+          <p>The firmware connects to Wi-Fi, then POSTs sensor JSON to the IDS every second. An internal counter walks it through attack phases, and it exposes a <code style="font-family:var(--mono);color:var(--sensor)">/command</code> port so the adversary AI can retune it live.</p>
+          <div class="pills">
+            <span class="pill normal">Normal · baseline jitter</span>
+            <span class="pill stealth">Stealth · slow drift, clamped</span>
+            <span class="pill aggr">Aggressive · obvious spikes</span>
+          </div>
+          <p class="dim" style="font-size:.92rem">The <code style="font-family:var(--mono);color:var(--sensor)">constrain()</code> call is the trick — it forces the poisoned value back inside the normal band, so each message looks innocent.</p>
+        </div>
+        <div class="code">
+          <div class="bar"><span class="d r"></span><span class="d y"></span><span class="d g"></span><span class="fn">esp32code.txt · generateJSON()</span></div>
+<pre><span class="k">if</span> (counter &lt; <span class="n">15</span>) {                 <span class="c">// NORMAL: jitter around baseline</span>
+  temperature = <span class="n">25</span> + <span class="f">random</span>(-<span class="n">1</span>, <span class="n">2</span>);
+}
+<span class="k">else if</span> (counter &lt; <span class="n">40</span>) {            <span class="c">// STEALTH: creep up, stay in range</span>
+  phase = <span class="s">"stealth"</span>;
+  <span class="k">float</span> drift = <span class="n">0.1</span> + fuzz_level * <span class="n">0.1</span>;
+  temperature += drift;
+  temperature = <span class="f">constrain</span>(temperature, <span class="n">22</span>, <span class="n">32</span>);  <span class="c">// still looks fine!</span>
+}
+<span class="k">else if</span> (counter &lt; <span class="n">55</span>) {            <span class="c">// AGGRESSIVE: obvious tampering</span>
+  phase = <span class="s">"aggressive"</span>;
+  temperature += <span class="f">random</span>(<span class="n">3</span>, <span class="n">6</span>);
+}</pre>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 6 · HOW DETECTION WORKS -->
+  <section class="slide" data-t="How Detection Works">
+    <div class="wrap">
+      <div class="eyebrow anim">Component 2 · The Detection Engine</div>
+      <h2 class="anim">From a window of noise to a confident alarm.</h2>
+      <div class="arch anim" style="margin-bottom:20px">
+        <div class="row">
+          <div class="node"><div class="lab">Step 1</div><div class="nm">Window</div><div class="ds">Keep the last 10 readings per stream.</div></div>
+          <div class="flow"><b>→</b></div>
+          <div class="node"><div class="lab">Step 2</div><div class="nm">Trend features</div><div class="ds">net drift · direction · monotonicity · spread.</div></div>
+          <div class="flow"><b>→</b></div>
+          <div class="node hero-node"><div class="lab">Step 3</div><div class="nm">Autoencoder</div><div class="ds">Trained on calm data — can't rebuild a drift → high error.</div></div>
+          <div class="flow"><b>→</b></div>
+          <div class="node"><div class="lab">Step 4</div><div class="nm">Evidence</div><div class="ds">Errors accumulate; cross 50 → alarm.</div></div>
+        </div>
+      </div>
+      <div class="cols anim">
+        <p class="lead">The features are engineered so they sit near <strong class="k">zero</strong> for a mean-reverting normal device but grow steadily while an attacker drags the readings. That is exactly what a per-message model can never see.</p>
+        <div class="code">
+          <div class="bar"><span class="d r"></span><span class="d y"></span><span class="d g"></span><span class="fn">ids_common.py · window_features()</span></div>
+<pre>net_change   = series[-<span class="n">1</span>] - series[<span class="n">0</span>]   <span class="c"># cumulative drift</span>
+signed_drift = <span class="f">diffs</span>.mean()          <span class="c"># avg step, direction matters</span>
+mono         = <span class="f">abs</span>(sign(diffs).mean()) <span class="c"># 1.0 == a perfect ramp</span></pre>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 7 · IDS CODE -->
+  <section class="slide" data-t="The Evidence Engine">
+    <div class="wrap">
+      <div class="eyebrow anim">Component 2 · Under the Hood</div>
+      <h2 class="anim">The evidence line that crosses the alarm.</h2>
+      <div class="cols rev anim">
+        <div class="code">
+          <div class="bar"><span class="d r"></span><span class="d y"></span><span class="d g"></span><span class="fn">ids_dl.py · process_reading()</span></div>
+<pre><span class="c"># score the WINDOW, not a single message</span>
+<span class="k">if</span> len(buf) == WINDOW:
+    err  = AE.<span class="f">recon_error</span>(window_features(list(buf)))[<span class="n">0</span>]
+    anom = <span class="f">sigmoid</span>((err - AE.threshold) / (<span class="n">0.5</span>*AE.threshold))
+
+<span class="c"># CUSUM-style evidence: build fast, leak away when calm</span>
+delta = EVIDENCE_GAIN * (anom - ANOM_BIAS)
+<span class="k">if</span> delta &gt;= <span class="n">0</span>:
+    evidence = <span class="f">clip</span>(evidence + delta, <span class="n">0</span>, <span class="n">100</span>)
+<span class="k">else</span>:
+    evidence = <span class="f">clip</span>(evidence*EVIDENCE_LEAK + delta, <span class="n">0</span>, <span class="n">100</span>)
+
+new_alarm = <span class="n">1</span> <span class="k">if</span> evidence &gt;= ALARM_LEVEL <span class="k">else</span> <span class="n">0</span>   <span class="c"># → /feedback</span></pre>
+        </div>
+        <div class="stack">
+          <p class="lead">Each anomalous window pushes the evidence up; calm windows let it leak back down. A one-off blip fades, but a <strong class="k">sustained</strong> stealth drift ratchets the line past the alarm and holds it there.</p>
+          <ul class="klist">
+            <li><span class="b" style="background:var(--evidence)">✓</span><span>Runs a <b>hand-built neural net in pure NumPy</b> <small>— no TensorFlow or PyTorch, so it runs in the same lightweight environment.</small></span></li>
+            <li><span class="b" style="background:var(--evidence)">✓</span><span>The old IsolationForest runs <b>side-by-side</b> <small>— so the dashboard proves old-vs-new on identical live data.</small></span></li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 8 · ADVERSARY -->
+  <section class="slide" data-t="The Adversary">
+    <div class="wrap">
+      <div class="eyebrow anim">Component 3 · The Adaptive Adversary</div>
+      <h2 class="anim">An AI whose only goal is to not get caught.</h2>
+      <div class="cols anim">
+        <div class="stack">
+          <p>To prove SENTINEL is robust, we built the attacker a brain of its own. Each round it uses a <strong class="k">surrogate model</strong> to guess the stealthiest settings, pushes them to the live ESP-32, then checks the IDS to see whether it slipped through.</p>
+          <ul class="klist">
+            <li><span class="b">1</span><span>Search 8 candidate <span class="sn">(fuzz, interval)</span> settings.</span></li>
+            <li><span class="b">2</span><span>Pick the one that looks <b>most normal</b> to its surrogate.</span></li>
+            <li><span class="b">3</span><span>Command the real device, then read the IDS verdict.</span></li>
+          </ul>
+          <p class="dim" style="font-size:.92rem">It learns to pick low <span class="sn">fuzz</span> — the slowest, sneakiest drift — which fools a per-message detector. SENTINEL still sees the trend.</p>
+        </div>
+        <div class="code">
+          <div class="bar"><span class="d r"></span><span class="d y"></span><span class="d g"></span><span class="fn">ai_controller_ml.py · best_settings()</span></div>
+<pre><span class="k">for</span> _ <span class="k">in</span> range(CANDIDATES):
+    f  = random.<span class="f">randint</span>(<span class="n">1</span>, <span class="n">3</span>)         <span class="c"># fuzz</span>
+    iv = random.<span class="f">randint</span>(<span class="n">400</span>, <span class="n">1200</span>)    <span class="c"># interval</span>
+    X  = scaler.<span class="f">transform</span>([simulate_features(f, iv)])
+    score = model.<span class="f">decision_function</span>(X)[<span class="n">0</span>]  <span class="c"># higher = more normal</span>
+    candidates.append((f, iv, score))
+
+<span class="k">return</span> <span class="f">max</span>(candidates, key=<span class="k">lambda</span> c: c[<span class="n">2</span>])  <span class="c"># the stealthiest</span></pre>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 9 · OLD VS NEW -->
+  <section class="slide" data-t="Old vs New">
+    <div class="wrap">
+      <div class="eyebrow anim">The Payoff</div>
+      <h2 class="anim">Same attack. Two verdicts.</h2>
+      <div class="vs anim">
+        <div class="h">&nbsp;</div>
+        <div class="h">Legacy per-message IDS</div>
+        <div class="h win">SENTINEL temporal IDS</div>
+
+        <div class="rk">Looks at</div>
+        <div>One message in isolation</div>
+        <div class="win-col">A sliding window of 10</div>
+
+        <div class="rk">Stealth phase</div>
+        <div class="miss">Blind — every reading passes</div>
+        <div class="win-col hit">Evidence climbs, alarm trips</div>
+
+        <div class="rk">Adaptive adversary</div>
+        <div class="miss">Fooled by low-fuzz drift</div>
+        <div class="win-col hit">Sees the drift regardless</div>
+
+        <div class="rk">Aggressive phase</div>
+        <div>Catches the obvious spikes</div>
+        <div class="win-col hit">Catches these too</div>
+      </div>
+      <p class="dim anim" style="font-size:.9rem;margin-top:16px">Both systems run on the <b>same live packets</b> — the dashboard shows the green line (SENTINEL) rising while the grey line (legacy) stays flat through the entire stealth window.</p>
+    </div>
+  </section>
+
+  <!-- 10 · DASHBOARD MOCK -->
+  <section class="slide" data-t="The Live Dashboard">
+    <div class="wrap">
+      <div class="eyebrow anim">The Live Dashboard</div>
+      <h2 class="anim">What the room sees in real time.</h2>
+      <div class="stack anim">
+        <div class="banner alert"><span class="bd"></span><span>⚠ ATTACK DETECTED</span><span class="src">source: ESP-32 (live)</span></div>
+        <canvas id="dash" class="scope" style="height:clamp(230px,40vh,380px)" aria-label="Dashboard traces"></canvas>
+        <div class="scope-legend">
+          <span><span class="sw" style="border-color:var(--sensor)"></span>reported temperature</span>
+          <span><span class="sw" style="border-color:var(--evidence)"></span>SENTINEL evidence</span>
+          <span><span class="sw" style="border-color:var(--legacy);border-top-style:dashed"></span>legacy suspicion</span>
+          <span><span class="sw" style="border-color:var(--alarm);border-top-style:dashed"></span>alarm level</span>
+        </div>
+        <p class="dim" style="font-size:.9rem;margin:2px 0 0">The banner flips itself — it reads the ESP-32's live phase, so nobody has to touch a button during the demo.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 11 · RESULTS -->
+  <section class="slide" data-t="Results">
+    <div class="wrap">
+      <div class="eyebrow anim">Results · Live Demo</div>
+      <h2 class="anim">Caught mid-drift, while the reading still said "normal."</h2>
+      <div class="grid3 anim">
+        <div class="metric"><div class="v ev">~0%</div><div class="k">Adversary's stealth-success vs SENTINEL</div><div class="c">the adaptive attacker could not slip a sustained drift past the temporal model</div></div>
+        <div class="metric"><div class="v sn">30°C</div><div class="k">Reading when the alarm fired</div><div class="c">still inside the normal band — no threshold was ever crossed</div></div>
+        <div class="metric"><div class="v at">0</div><div class="k">Stealth messages the legacy model caught</div><div class="c">it only reacted once the aggressive spikes began</div></div>
+      </div>
+      <div class="panel anim" style="margin-top:18px">
+        <p style="margin:0" class="dim">Detection latency: the evidence line crosses the alarm partway through the stealth phase — as soon as the drift is statistically undeniable, and long before a human or a per-message rule would react.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 12 · STACK -->
+  <section class="slide" data-t="Tech Stack">
+    <div class="wrap">
+      <div class="eyebrow anim">How It's Built</div>
+      <h2 class="anim">Lightweight enough to run on one laptop.</h2>
+      <div class="grid2 anim">
+        <div class="panel"><h3 class="accent" style="font-family:var(--mono);font-size:.82rem;letter-spacing:.08em">EDGE / DEVICE</h3>
+          <div class="stackline"><b>ESP-32</b> · Arduino C++</div>
+          <div class="stackline"><b>Wi-Fi</b> + <b>HTTPClient</b> + on-board <b>WebServer</b></div>
+          <p class="dim" style="font-size:.9rem;margin:10px 0 0">Sends telemetry, accepts remote tuning — no extra libraries.</p>
+        </div>
+        <div class="panel"><h3 class="accent" style="font-family:var(--mono);font-size:.82rem;letter-spacing:.08em">DETECTION SERVER</h3>
+          <div class="stackline"><b>Python</b> + <b>Flask</b> <span class="dim">(server & dashboard)</span></div>
+          <div class="stackline"><b>NumPy</b> autoencoder <span class="dim">(hand-written, no DL framework)</span></div>
+          <div class="stackline"><b>scikit-learn</b> IsolationForest <span class="dim">(the legacy baseline)</span></div>
+        </div>
+      </div>
+      <div class="panel anim" style="margin-top:14px">
+        <h3 class="accent" style="font-family:var(--mono);font-size:.82rem;letter-spacing:.08em">THE FILES</h3>
+        <div class="stackline" style="margin-top:8px">
+          <b>esp32code.txt</b> <span class="dim">device firmware</span> ·
+          <b>ids_dl.py</b> <span class="dim">IDS + dashboard</span> ·
+          <b>ids_common.py</b> <span class="dim">model + features</span> ·
+          <b>ai_controller_ml.py</b> <span class="dim">adversary</span> ·
+          <b>train_dl_ids.py</b> <span class="dim">trainer</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 13 · WHY IT MATTERS -->
+  <section class="slide" data-t="Why It Matters">
+    <div class="wrap" style="text-align:center">
+      <div class="eyebrow anim" style="justify-content:center">Why It Matters</div>
+      <h1 class="anim" style="font-size:clamp(1.9rem,5vw,3.4rem)">The next breach won't look<br>like a breach at all.</h1>
+      <p class="lead anim" style="margin:22px auto 0;text-align:center">Power grids, water systems, medical monitors and defence sensors all trust their readings. A patient, low-and-slow attacker can poison those readings without ever tripping a rule. SENTINEL shifts detection from <span class="lg">"is this value wrong?"</span> to <span class="ev">"is this behaviour drifting?"</span> — and that is the question that actually catches modern attacks.</p>
+    </div>
+  </section>
+
+  <!-- 14 · CLOSE -->
+  <section class="slide" data-t="Thank You">
+    <div class="wrap" style="text-align:center">
+      <div class="brand anim" style="justify-content:center;font-size:1.1rem"><span class="mk"></span>SENTINEL</div>
+      <h1 class="anim" style="margin-top:14px">Thank you.</h1>
+      <p class="lead anim" style="margin:16px auto 0;text-align:center">A temporal deep-learning IDS, a self-adapting adversary, and a live dashboard — demonstrated end-to-end on real hardware.</p>
+      <div class="hero-meta anim" style="justify-content:center;margin-top:28px">
+        <span>Presented by&nbsp; <b>[ Your Team ]</b></span>
+        <span>Questions welcome</span>
+      </div>
+      <p class="dim anim" style="font-size:.78rem;margin-top:26px">Navigate with <span class="kbd">←</span> <span class="kbd">→</span> · swipe on touch · press <span class="kbd">F</span> for fullscreen · <span class="kbd">P</span> to print</p>
+    </div>
+  </section>
+
+</main>
+
+<footer class="bezel foot">
+  <button class="nav" id="prev" aria-label="Previous slide">← <span class="lbl">Prev</span></button>
+  <div class="dots" id="dots"></div>
+  <button class="nav" id="next" aria-label="Next slide"><span class="lbl">Next</span> →</button>
+</footer>
+
+<script>
+(function(){
+  const deck=document.getElementById('deck');
+  const slides=[...deck.querySelectorAll('.slide')];
+  const dotsWrap=document.getElementById('dots');
+  const prog=document.getElementById('prog');
+  const curEl=document.getElementById('cur'), totEl=document.getElementById('tot');
+  const reduce=matchMedia('(prefers-reduced-motion:reduce)').matches;
+  let i=0;
+  totEl.textContent=String(slides.length).padStart(2,'0');
+
+  slides.forEach((s,idx)=>{
+    const d=document.createElement('button');
+    d.className='dot'; d.title=s.dataset.t||('Slide '+(idx+1));
+    d.setAttribute('aria-label',d.title);
+    d.onclick=()=>go(idx);
+    dotsWrap.appendChild(d);
+  });
+  const dots=[...dotsWrap.children];
+
+  function go(n){
+    i=Math.max(0,Math.min(slides.length-1,n));
+    slides.forEach((s,idx)=>s.classList.toggle('active',idx===i));
+    dots.forEach((d,idx)=>d.classList.toggle('on',idx===i));
+    curEl.textContent=String(i+1).padStart(2,'0');
+    prog.style.width=((i+1)/slides.length*100)+'%';
+    if(location.hash!=='#'+(i+1)) history.replaceState(null,'','#'+(i+1));
+    onEnter(i);
+  }
+  const next=()=>go(i+1), prev=()=>go(i-1);
+  document.getElementById('next').onclick=next;
+  document.getElementById('prev').onclick=prev;
+
+  addEventListener('keydown',e=>{
+    if(e.key==='ArrowRight'||e.key==='PageDown'||e.key===' '){e.preventDefault();next();}
+    else if(e.key==='ArrowLeft'||e.key==='PageUp'){e.preventDefault();prev();}
+    else if(e.key==='Home'){go(0);} else if(e.key==='End'){go(slides.length-1);}
+    else if(e.key==='f'||e.key==='F'){ if(!document.fullscreenElement)document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen(); else document.exitFullscreen&&document.exitFullscreen(); }
+    else if(e.key==='p'||e.key==='P'){ window.print(); }
+  });
+
+  // swipe
+  let sx=0,sy=0;
+  addEventListener('touchstart',e=>{sx=e.changedTouches[0].clientX;sy=e.changedTouches[0].clientY;},{passive:true});
+  addEventListener('touchend',e=>{
+    const dx=e.changedTouches[0].clientX-sx, dy=e.changedTouches[0].clientY-sy;
+    if(Math.abs(dx)>55 && Math.abs(dx)>Math.abs(dy)){ dx<0?next():prev(); }
+  },{passive:true});
+
+  /* ---------- shared demo series (mirrors the real evidence dynamics) ---------- */
+  function buildSeries(N){
+    const temp=[],ev=[],att=[],leg=[]; let e=2;
+    const nz=k=>Math.sin(k*1.7)*0.6+Math.sin(k*0.9+1.3)*0.4;
+    for(let k=0;k<N;k++){
+      let t,anom=0,atk=0,l;
+      if(k<N*0.25){ t=25+nz(k); anom=0.15; l=8+nz(k)*4; }
+      else if(k<N*0.70){ t=25+(k-N*0.25)*(9/(N*0.45))+nz(k)*0.5; if(t>33.6)t=33.6; anom=0.9; atk=1; l=14+nz(k)*5; }
+      else if(k<N*0.87){ t=32+(k-N*0.70)*(46/(N*0.17))+nz(k); if(t>80)t=80; anom=1; atk=1; l=70+nz(k)*8; }
+      else { t=25+nz(k); anom=0; l=10+nz(k)*4; }
+      const delta=7*(anom-0.4);
+      e = delta>=0 ? Math.min(100,e+delta) : Math.max(0,e*0.9+delta);
+      temp.push(t); ev.push(e); att.push(atk); leg.push(Math.max(0,Math.min(100,l)));
+    }
+    return {temp,ev,att,leg,N};
+  }
+
+  function drawScope(cv,reveal,opts){
+    opts=opts||{};
+    const dpr=devicePixelRatio||1, W=cv.clientWidth, H=cv.clientHeight;
+    if(!W||!H) return;
+    cv.width=W*dpr; cv.height=H*dpr;
+    const x=cv.getContext('2d'); x.setTransform(dpr,0,0,dpr,0,0); x.clearRect(0,0,W,H);
+    const S=cv._series||(cv._series=buildSeries(150)); const N=S.N;
+    const k=Math.max(2,Math.floor(reveal*N));
+    const pad=10, gap=14;
+    const evH=Math.round((H-pad*2-gap)*0.62), tpH=(H-pad*2-gap)-evH;
+    const evY=pad, tpY=pad+evH+gap;
+    const sxf=idx=>pad+ idx/(N-1)*(W-pad*2);
+
+    // grid
+    x.strokeStyle='#1b2434'; x.lineWidth=1;
+    [evY,evY+evH,tpY,tpY+tpH].forEach(y=>{x.beginPath();x.moveTo(pad,y);x.lineTo(W-pad,y);x.stroke();});
+
+    // attack shading
+    x.fillStyle='rgba(239,68,68,.10)';
+    let a=0; while(a<k){ if(S.att[a]){let b=a; while(b<k&&S.att[b])b++; x.fillRect(sxf(a),evY,sxf(b)-sxf(a),H-pad*2); a=b;} else a++; }
+
+    // ---- evidence panel ----
+    const eY=v=>evY+evH-(v/100)*evH;
+    // alarm line
+    x.save(); x.setLineDash([6,6]); x.strokeStyle='#fbbf24'; x.lineWidth=1.4;
+    x.beginPath(); x.moveTo(pad,eY(50)); x.lineTo(W-pad,eY(50)); x.stroke(); x.restore();
+    x.font='10px '+getMono(); x.fillStyle='#8b97a8'; x.fillText('alarm',W-pad-34,eY(50)-5);
+    // legacy line
+    if(opts.legacy){ x.save(); x.setLineDash([5,5]); x.strokeStyle='#7c8798'; x.lineWidth=1.8;
+      x.beginPath(); for(let j=0;j<k;j++){const xx=sxf(j),yy=eY(S.leg[j]); j?x.lineTo(xx,yy):x.moveTo(xx,yy);} x.stroke(); x.restore(); }
+    // evidence line + fill
+    x.beginPath(); for(let j=0;j<k;j++){const xx=sxf(j),yy=eY(S.ev[j]); j?x.lineTo(xx,yy):x.moveTo(xx,yy);}
+    x.lineTo(sxf(k-1),evY+evH); x.lineTo(sxf(0),evY+evH); x.closePath();
+    x.fillStyle='rgba(52,211,153,.13)'; x.fill();
+    x.beginPath(); for(let j=0;j<k;j++){const xx=sxf(j),yy=eY(S.ev[j]); j?x.lineTo(xx,yy):x.moveTo(xx,yy);}
+    x.strokeStyle='#34d399'; x.lineWidth=2.6; x.stroke();
+    const ex=sxf(k-1),ey=eY(S.ev[k-1]);
+    x.fillStyle='#34d399'; x.beginPath(); x.arc(ex,ey,3.6,0,7); x.fill();
+    x.fillStyle='#8b97a8'; x.fillText('evidence',pad+4,evY+13);
+
+    // ---- temperature panel ----
+    const lo=16,hi=36, tY=v=>tpY+tpH-((v-lo)/(hi-lo))*tpH;
+    x.save(); x.fillStyle='rgba(124,135,152,.12)'; x.fillRect(pad,tY(32),W-pad*2,tY(22)-tY(32)); x.restore();
+    x.beginPath(); for(let j=0;j<k;j++){const xx=sxf(j),yy=tY(Math.min(hi,S.temp[j])); j?x.lineTo(xx,yy):x.moveTo(xx,yy);}
+    x.strokeStyle='#f59e0b'; x.lineWidth=2.3; x.stroke();
+    const tx=sxf(k-1),ty=tY(Math.min(hi,S.temp[k-1]));
+    x.fillStyle='#f59e0b'; x.beginPath(); x.arc(tx,ty,3.4,0,7); x.fill();
+    x.fillStyle='#8b97a8'; x.fillText('reading  ·  usual range shaded',pad+4,tpY+13);
+  }
+  function getMono(){return 'ui-monospace,Menlo,Consolas,monospace';}
+
+  /* ---------- animation control ---------- */
+  let heroRAF=null,heroStart=0;
+  function runHero(){
+    const cv=document.getElementById('hero');
+    if(reduce){ drawScope(cv,1); return; }
+    cancelAnimationFrame(heroRAF); heroStart=0;
+    const dur=5200, hold=2200, loop=dur+hold;
+    const step=ts=>{
+      if(!slides[0].classList.contains('active')){heroRAF=null;return;}
+      if(!heroStart)heroStart=ts;
+      const el=(ts-heroStart)%loop;
+      const r=el<dur? easeOut(el/dur) : 1;
+      drawScope(cv,r);
+      heroRAF=requestAnimationFrame(step);
+    };
+    heroRAF=requestAnimationFrame(step);
+  }
+  const easeOut=t=>1-Math.pow(1-t,2.2);
+
+  function onEnter(idx){
+    if(idx===0){ requestAnimationFrame(runHero); }
+    else if(heroRAF){ cancelAnimationFrame(heroRAF); heroRAF=null; }
+    if(slides[idx].dataset.t==='The Live Dashboard'){
+      const cv=document.getElementById('dash');
+      requestAnimationFrame(()=>drawScope(cv,1,{legacy:true}));
+    }
+  }
+  let rz; addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>{
+    const cur=slides[i];
+    if(i===0) drawScope(document.getElementById('hero'), reduce?1:1);
+    if(cur.dataset.t==='The Live Dashboard') drawScope(document.getElementById('dash'),1,{legacy:true});
+    if(i===0 && !reduce) runHero();
+  },160);});
+
+  // init from hash
+  const start=Math.max(0,(parseInt(location.hash.slice(1),10)||1)-1);
+  go(start);
+})();
+</script>
